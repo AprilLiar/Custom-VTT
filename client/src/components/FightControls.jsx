@@ -52,7 +52,7 @@ export function StartCombatButton({ onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="absolute left-1/2 top-16 flex -translate-x-1/2 items-center gap-2 panel-cut-sm border border-brand-500 bg-brand-600 px-4 py-2 font-display text-sm font-bold uppercase tracking-wide text-white shadow-lg hover:bg-brand-500"
+      className="absolute left-1/2 top-[6.25rem] flex -translate-x-1/2 items-center gap-2 panel-cut-sm border border-brand-500 bg-brand-600 px-4 py-2 font-display text-sm font-bold uppercase tracking-wide text-white shadow-lg hover:bg-brand-500"
       style={{ zIndex: 1000, marginTop: 'var(--safe-top)' }}
     >
       <Swords size={16} aria-hidden /> Start Combat

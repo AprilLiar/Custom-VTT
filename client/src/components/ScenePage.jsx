@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Eye, EyeOff, StickyNote } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { useIsDesktop, useIsLandscape, useIsPhone } from '../lib/useMediaQuery.js';
 import { useRole } from '../roleContext.jsx';
 import { useControl } from '../lib/useControl.js';
@@ -33,7 +33,7 @@ import { guestsOf, vipIdsOf } from '../lib/battleParams.js';
 import { groupStooges } from '../lib/stooges.js';
 import SceneCastDrawer from './SceneCastDrawer.jsx';
 import SceneListDrawer from './SceneListDrawer.jsx';
-import SceneNotesDialog from './SceneNotesDialog.jsx';
+import SceneNotesRow from './SceneNotesRow.jsx';
 import SceneTimestampDialog from './SceneTimestampDialog.jsx';
 import TimestampCutscene from './TimestampCutscene.jsx';
 import StageRoster from './StageRoster.jsx';
@@ -243,7 +243,6 @@ export default function ScenePage() {
   // GM Notes (decided, new) — a dialog, not a docked drawer like
   // SceneCastDrawer/SceneListDrawer, since it's opened on demand rather
   // than needed at a glance the whole time the GM is on this page.
-  const [notesOpen, setNotesOpen] = useState(false);
 
   // Timestamps (decided, new) — same on-demand dialog shape as Notes above,
   // opened from SceneDrawToolbar's own bottom-right dock instead of
@@ -518,11 +517,16 @@ export default function ScenePage() {
         <TopLeftControls
           uiHidden={uiHidden}
           onToggleUi={() => setUiHidden((v) => !v)}
-          onOpenNotes={role === 'gm' ? () => setNotesOpen(true) : undefined}
         />
       )}
       {!portrait && <TopRightAudio uiHidden={uiHidden} role={role} />}
-      {!portrait && !uiHidden && role === 'gm' && activeScene && <SceneModeToggle mode={sceneMode} />}
+      {/* The mode switch with the Scene's notes row under it (GM) — the same notes in all three modes. */}
+      {!portrait && !uiHidden && role === 'gm' && activeScene && (
+        <div className="absolute left-1/2 top-3 flex -translate-x-1/2 flex-col items-center gap-1.5" style={{ zIndex: 1001, marginTop: 'var(--safe-top)' }}>
+          <SceneModeToggle mode={sceneMode} bare />
+          <SceneNotesRow sceneId={activeScene.id} />
+        </div>
+      )}
       {!uiHidden && !portrait && (
         <>
           {/* z-[2]: summons are independent of the active Scene (decision
@@ -610,7 +614,6 @@ export default function ScenePage() {
       {/* Chat on the Scene: floating cards for new entries and a chat button
           that opens the full log — both even with the interface hidden. */}
       <SceneChat footer={portrait} />
-      {notesOpen && <SceneNotesDialog activeScene={activeScene} onClose={() => setNotesOpen(false)} />}
       {timestampsOpen && <SceneTimestampDialog onClose={() => setTimestampsOpen(false)} />}
     </div>
   );
@@ -640,7 +643,6 @@ export default function ScenePage() {
           tokenCount={combatTokens.length}
           onStartCombat={() => setFightSetupOpen(true)}
           onEditSides={() => setFightSetupOpen(true)}
-          onOpenNotes={() => setNotesOpen(true)}
           onOpenTimestamps={() => setTimestampsOpen(true)}
         />
       )}
@@ -683,7 +685,7 @@ function TopRightAudio({ uiHidden, role }) {
   );
 }
 
-function TopLeftControls({ uiHidden, onToggleUi, onOpenNotes }) {
+function TopLeftControls({ uiHidden, onToggleUi }) {
   return (
     <div
       className="absolute left-3 top-3 flex gap-2"
@@ -697,16 +699,6 @@ function TopLeftControls({ uiHidden, onToggleUi, onOpenNotes }) {
         >
           <ArrowLeft size={18} aria-hidden />
         </Link>
-      )}
-      {!uiHidden && onOpenNotes && (
-        <button
-          type="button"
-          onClick={onOpenNotes}
-          title="Notes"
-          className="flex h-11 w-11 items-center justify-center panel-cut-sm border border-zinc-700 bg-zinc-900/80 text-zinc-400 hover:border-brand-500 hover:text-brand-300"
-        >
-          <StickyNote size={18} aria-hidden />
-        </button>
       )}
       {onToggleUi && (
         <button

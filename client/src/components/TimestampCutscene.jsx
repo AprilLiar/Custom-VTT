@@ -29,10 +29,11 @@ import { formatTimestampDate } from '../lib/timestampFormat.js';
 // is ever actually blocked from a click while a card plays.
 export default function TimestampCutscene({ duration }) {
   const reduceMotion = useReducedMotion();
-  const [play, setPlay] = useState(null); // { seq, date, subtext } | null
+  const [play, setPlay] = useState(null); // { seq, date, title, subtext } | null
 
   useEffect(() => {
-    const onPlayed = ({ date, subtext }) => setPlay({ seq: Date.now(), date, subtext });
+    // A Scene note's Card (the notes row) plays here too: a free-text `title` instead of a date.
+    const onPlayed = ({ date, title, subtext }) => setPlay({ seq: Date.now(), date, title, subtext });
     socket.on('stage:timestamp_played', onPlayed);
     return () => socket.off('stage:timestamp_played', onPlayed);
   }, []);
@@ -63,7 +64,7 @@ export default function TimestampCutscene({ duration }) {
             ("May 12, 2015") is meant to be read exactly as typed, and
             `uppercase` would render it "MAY 12, 2015" regardless. */}
         <p className="font-display break-words text-5xl font-bold text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] md:text-7xl">
-          {formatTimestampDate(play.date)}
+          {play.title || formatTimestampDate(play.date)}
         </p>
         {play.subtext && (
           <p className="mt-3 break-words text-lg text-zinc-200 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)] md:text-2xl">

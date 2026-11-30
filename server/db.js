@@ -1156,6 +1156,13 @@ export async function initDb() {
     )
   `);
   ddl(`INSERT OR IGNORE INTO master_note (id, body) VALUES (1, '')`);
+  // **The notes row (decided, from the Tarrot VTT):** a Scene's notes are up
+  // to 9 numbered buttons under the mode switch, the same 9 in Scene, Simple
+  // Combat and Combat. `kind` 'note' (text) or 'card' (a title and a second
+  // line, played full-screen to everyone); `position` 1-9 — deleting one moves
+  // the later ones down. Older notes are numbered once at boot (oldest first).
+  await ensureColumn('scene_notes', 'kind', "TEXT NOT NULL DEFAULT 'note'");
+  await ensureColumn('scene_notes', 'position', 'INTEGER');
   // **Events board (decided, new):** a global tab of sticky notes in lanes.
   // Lanes are the GM's (a name, Everyone / GM-only, an order); notes are
   // anyone's (short text, a colour, their place in a lane). A GM-only lane and
@@ -1751,6 +1758,19 @@ export async function initDb() {
   // After the queue is drained, so the columns exist to be written to.
   await backfillImageHashes();
   await backfillSceneScales();
+  await numberSceneNotes();
+}
+
+// Notes made before the notes row: numbered after the numbered ones, oldest first.
+async function numberSceneNotes() {
+  const rows = await all('SELECT id, scene_id FROM scene_notes WHERE position IS NULL ORDER BY scene_id, id');
+  const next = new Map();
+  for (const r of rows) {
+    if (!next.has(r.scene_id)) next.set(r.scene_id, ((await one('SELECT MAX(position) AS m FROM scene_notes WHERE scene_id = ?', [r.scene_id]))?.m ?? 0) + 1);
+    const n = next.get(r.scene_id);
+    await run('UPDATE scene_notes SET position = ? WHERE id = ?', [n, r.id]);
+    next.set(r.scene_id, n + 1);
+  }
 }
 
 // One size per character (see scene_summons above): a character never resized

@@ -3,6 +3,6 @@
 // package.json versions — a test checks they match) and rewrite `note` as ONE
 // sentence on every push to main.
 export const PATCH = {
-  version: '0.3.7',
-  note: "Your homebrew got the agreed text fixes (Fused Hater halves, Common Hearth redirects damage, the Attached rule, typos), and Claude can now edit live homebrew text.",
+  version: '0.3.8',
+  note: "Scene notes are now a row of up to 9 numbered buttons under the mode switch: hover to read, click to edit, and Cards play full-screen to everyone.",
 };

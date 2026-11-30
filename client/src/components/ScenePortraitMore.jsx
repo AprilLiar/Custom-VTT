@@ -1,4 +1,5 @@
-import { Clapperboard, Clock, Images, Map as MapIcon, StickyNote, Swords, Users, Wrench } from 'lucide-react';
+import { Clapperboard, Clock, Images, Map as MapIcon, Swords, Users, Wrench } from 'lucide-react';
+import SceneNotesRow from './SceneNotesRow.jsx';
 import DialogShell from './DialogShell.jsx';
 import SceneModeToggle from './SceneModeToggle.jsx';
 import SceneListDrawer from './SceneListDrawer.jsx';
@@ -51,6 +52,8 @@ export default function ScenePortraitMore({ sheet, setSheet, ...p }) {
     <DialogShell title="More" onClose={close} dismissible closeButton zIndex={SHEET_Z} portal>
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
         {p.activeScene && <SceneModeToggle mode={p.sceneMode} inline />}
+        {/* The Scene's notes row (tap a number to open it). */}
+        {p.activeScene && <SceneNotesRow sceneId={p.activeScene.id} inline />}
         {p.fightMode && !p.fight && p.activeScene && (
           <button type="button" onClick={go(p.onStartCombat)} className="flex min-h-11 items-center justify-center gap-2 panel-cut-sm border border-brand-500 bg-brand-600 font-display text-sm font-bold uppercase tracking-wide text-white">
             <Swords size={16} aria-hidden /> Start Combat
@@ -77,9 +80,6 @@ export default function ScenePortraitMore({ sheet, setSheet, ...p }) {
               </button>
             </>
           )}
-          <button type="button" className={tile} onClick={go(p.onOpenNotes)}>
-            <StickyNote size={16} aria-hidden /> Notes
-          </button>
           <button type="button" className={tile} onClick={go(p.onOpenTimestamps)}>
             <Clock size={16} aria-hidden /> Timestamps
           </button>

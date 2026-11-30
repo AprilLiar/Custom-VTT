@@ -852,7 +852,7 @@ app.get('/api/scene-notes', wrap(async (req, res) => {
   if (viewer?.role !== 'gm') return res.status(403).json({ error: 'GM only' });
   const sceneId = Number(req.query.sceneId);
   if (!Number.isInteger(sceneId)) return res.json([]);
-  res.json(await all('SELECT * FROM scene_notes WHERE scene_id = ? ORDER BY id', [sceneId]));
+  res.json(await all('SELECT * FROM scene_notes WHERE scene_id = ? ORDER BY position, id', [sceneId]));
 }));
 
 // **What every stored picture costs, without sending any of them (GM only).**
@@ -1641,11 +1641,12 @@ const triggerEngine = () => {
 
 io.on('connection', (socket) => {
   const on = (event, handler) => {
-    socket.on(event, async (payload) => {
+    socket.on(event, async (payload, ...rest) => {
       try {
         // `profile` is a pass-through unless DOGFIGHT_PROFILE=1 — see
         // server/dbProfile.js for what it measures and why waves, not counts.
-        await profile(event, () => handler(payload ?? {}));
+        // (An acknowledgement callback, when the client sent one, comes after.)
+        await profile(event, () => handler(payload ?? {}, ...rest));
       } catch (err) {
         console.error(`error handling ${event}:`, err);
       }
@@ -2537,36 +2538,77 @@ io.on('connection', (socket) => {
   // these are genuinely GM-secret rather than merely GM-managed: every
   // handler here is GM-only, server-enforced (not just hidden client-side),
   // and every broadcast goes through emitToGm, never io.emit.
-  on('scene_note:create', async ({ sceneId, title, body }) => {
-    if (socket.data.identity?.role !== 'gm') return;
-    const scene = await one('SELECT id FROM scenes WHERE id = ?', [sceneId]);
-    if (!scene) return;
-    const result = await run('INSERT INTO scene_notes (scene_id, title, body) VALUES (?, ?, ?)', [
-      scene.id,
-      String(title ?? ''),
-      String(body ?? ''),
-    ]);
-    emitToGm('scene_note:created', await one('SELECT * FROM scene_notes WHERE id = ?', [Number(result.lastInsertRowid)]));
+  // **The notes row (decided, from the Tarrot VTT):** up to 9 per Scene,
+  // numbered; a Note is text (an optional title), a Card is a title and an
+  // optional second line that the GM plays full-screen to everyone. Every
+  // change sends the Scene's whole list (`scene_notes:updated`, GM only).
+  const MAX_SCENE_NOTES = 9;
+  const noteFields = ({ kind, title, body }) => {
+    const k = kind === 'card' ? 'card' : 'note';
+    return { kind: k, title: String(title ?? '').slice(0, k === 'card' ? 120 : 200), body: String(body ?? '').slice(0, k === 'card' ? 300 : 8000) };
+  };
+  const sendSceneNotes = async (sceneId) =>
+    emitToGm('scene_notes:updated', { sceneId, notes: await all('SELECT * FROM scene_notes WHERE scene_id = ? ORDER BY position, id', [sceneId]) });
+  // Numbers 1..n again, in the given order of ids.
+  const renumber = async (ids) => {
+    for (const [i, id] of ids.entries()) await run('UPDATE scene_notes SET position = ? WHERE id = ?', [i + 1, id]);
+  };
+  const noteIds = async (sceneId) => (await all('SELECT id FROM scene_notes WHERE scene_id = ? ORDER BY position, id', [sceneId])).map((r) => r.id);
+
+  on('scene_note:create', async (payload, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    if (socket.data.identity?.role !== 'gm') return reply({ error: 'GM only' });
+    const scene = await one('SELECT id FROM scenes WHERE id = ?', [payload?.sceneId]);
+    if (!scene) return reply({ error: 'No such Scene' });
+    const f = noteFields(payload ?? {});
+    if (f.kind === 'card' && !f.title.trim()) return reply({ error: 'A Card needs a title' });
+    const ids = await noteIds(scene.id);
+    if (ids.length >= MAX_SCENE_NOTES) return reply({ error: `A Scene holds at most ${MAX_SCENE_NOTES} notes` });
+    const result = await run('INSERT INTO scene_notes (scene_id, kind, title, body, position) VALUES (?, ?, ?, ?, ?)', [scene.id, f.kind, f.title, f.body, ids.length + 1]);
+    await sendSceneNotes(scene.id);
+    reply({ ok: true, id: Number(result.lastInsertRowid) });
   });
 
-  on('scene_note:update', async ({ noteId, title, body }) => {
-    if (socket.data.identity?.role !== 'gm') return;
-    const note = await one('SELECT id FROM scene_notes WHERE id = ?', [noteId]);
-    if (!note) return;
-    await run('UPDATE scene_notes SET title = ?, body = ? WHERE id = ?', [
-      String(title ?? ''),
-      String(body ?? ''),
-      note.id,
-    ]);
-    emitToGm('scene_note:updated', await one('SELECT * FROM scene_notes WHERE id = ?', [note.id]));
+  on('scene_note:update', async (payload, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    if (socket.data.identity?.role !== 'gm') return reply({ error: 'GM only' });
+    const note = await one('SELECT id, scene_id FROM scene_notes WHERE id = ?', [payload?.noteId]);
+    if (!note) return reply({ error: 'That note no longer exists' });
+    const f = noteFields(payload);
+    if (f.kind === 'card' && !f.title.trim()) return reply({ error: 'A Card needs a title' });
+    await run('UPDATE scene_notes SET kind = ?, title = ?, body = ? WHERE id = ?', [f.kind, f.title, f.body, note.id]);
+    await sendSceneNotes(note.scene_id);
+    reply({ ok: true });
   });
 
-  on('scene_note:delete', async ({ noteId }) => {
+  on('scene_note:delete', async ({ noteId } = {}) => {
     if (socket.data.identity?.role !== 'gm') return;
-    const note = await one('SELECT id FROM scene_notes WHERE id = ?', [noteId]);
+    const note = await one('SELECT id, scene_id FROM scene_notes WHERE id = ?', [noteId]);
     if (!note) return;
     await run('DELETE FROM scene_notes WHERE id = ?', [note.id]);
-    emitToGm('scene_note:deleted', { noteId: note.id });
+    // The later ones move down a number.
+    await renumber(await noteIds(note.scene_id));
+    await sendSceneNotes(note.scene_id);
+  });
+
+  // Moving a note to another number (1-9): the others shift to make room.
+  on('scene_note:move', async ({ noteId, position } = {}) => {
+    if (socket.data.identity?.role !== 'gm') return;
+    const note = await one('SELECT id, scene_id FROM scene_notes WHERE id = ?', [noteId]);
+    if (!note) return;
+    const ids = (await noteIds(note.scene_id)).filter((id) => id !== note.id);
+    const at = Math.max(1, Math.min(ids.length + 1, Math.trunc(Number(position)) || 1));
+    ids.splice(at - 1, 0, note.id);
+    await renumber(ids);
+    await sendSceneNotes(note.scene_id);
+  });
+
+  // Playing a Card: the same full-screen beat as a Timestamp, to everyone —
+  // only its title and second line go out, never the list.
+  on('scene_note:play', async ({ noteId } = {}) => {
+    if (socket.data.identity?.role !== 'gm') return;
+    const note = await one("SELECT title, body FROM scene_notes WHERE id = ? AND kind = 'card'", [noteId]);
+    if (note?.title) io.emit('stage:timestamp_played', { title: note.title, subtext: note.body });
   });
 
   // The Master Note is a singleton (id=1, seeded at boot — see db.js) —
