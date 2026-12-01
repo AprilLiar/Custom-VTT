@@ -711,8 +711,8 @@ async function dropSummonFightState(summonIds) {
 
 // The table settings as the client sees them: { simpleLanes, laneY }.
 async function readTableSettings() {
-  const row = await one('SELECT simple_lanes, lane_y, skills_enabled, range_opacity FROM table_settings WHERE id = 1');
-  return { simpleLanes: clampLanes(row?.simple_lanes), laneY: clampLaneY(row?.lane_y ?? undefined), skillsEnabled: row?.skills_enabled !== 0, rangeOpacity: Math.min(100, Math.max(0, Number(row?.range_opacity ?? 50))) };
+  const row = await one('SELECT simple_lanes, lane_y, skills_enabled, world_of_cardboard, range_opacity FROM table_settings WHERE id = 1');
+  return { simpleLanes: clampLanes(row?.simple_lanes), laneY: clampLaneY(row?.lane_y ?? undefined), skillsEnabled: row?.skills_enabled !== 0, worldOfCardboard: row?.world_of_cardboard !== 0, rangeOpacity: Math.min(100, Math.max(0, Number(row?.range_opacity ?? 50))) };
 }
 
 // How many lanes Simple Combat has (table_settings.simple_lanes, 1-3).
@@ -2422,8 +2422,9 @@ io.on('connection', (socket) => {
 
   // **Table settings (GM).** Simple Combat's lane count, for everyone.
   // Also the lanes' height (laneY, a share of the stage height; null resets).
-  on('table_settings:set', async ({ simpleLanes, laneY, skillsEnabled, rangeOpacity }) => {
-    if (socket.data.identity?.role !== 'gm' || (simpleLanes === undefined && laneY === undefined && skillsEnabled === undefined && rangeOpacity === undefined)) return;
+  on('table_settings:set', async ({ simpleLanes, laneY, skillsEnabled, worldOfCardboard, rangeOpacity }) => {
+    if (socket.data.identity?.role !== 'gm' || (simpleLanes === undefined && laneY === undefined && skillsEnabled === undefined && worldOfCardboard === undefined && rangeOpacity === undefined)) return;
+    if (worldOfCardboard !== undefined) await run('UPDATE table_settings SET world_of_cardboard = ? WHERE id = 1', [worldOfCardboard ? 1 : 0]);
     // The active fighter's range shading, 0-100%.
     if (rangeOpacity !== undefined && Number.isFinite(Number(rangeOpacity))) await run('UPDATE table_settings SET range_opacity = ? WHERE id = 1', [Math.min(100, Math.max(0, Math.round(Number(rangeOpacity))))]);
     if (skillsEnabled !== undefined) await run('UPDATE table_settings SET skills_enabled = ? WHERE id = 1', [skillsEnabled ? 1 : 0]);

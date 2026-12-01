@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSkillsEnabled } from '../lib/skillsSetting.js';
+import { useSkillsEnabled, useWorldOfCardboard } from '../lib/skillsSetting.js';
 import { useRangeOpacity } from '../lib/rangeOpacity.js';
 import { Download } from 'lucide-react';
 import { socket } from '../socket.js';
@@ -453,6 +453,7 @@ export default function SettingsPage() {
           <SettingsGroupTitle>For the whole table</SettingsGroupTitle>
           <SimpleCombatLanes />
           <SkillsSetting />
+          <CardboardSetting />
           <RangeOpacitySetting />
           <OldSystemArchive />
         </section>
@@ -528,6 +529,46 @@ function RangeOpacitySetting() {
         <button type="button" onClick={() => socket.emit('table_settings:set', { rangeOpacity: 50 })} className="panel-cut-sm border border-zinc-700 px-3 py-1.5 text-xs font-semibold text-zinc-400 hover:bg-zinc-800">
           Reset
         </button>
+      </div>
+    </div>
+  );
+}
+
+// **World of Cardboard (GM, whole table — the book's optional rule, p.58; on
+// by default).** On: a push or pull into a Wall smashes it into Rubble, the
+// target enters its space and the movement ends. Off: a Wall stops them like
+// any full space — they can be pushed along it.
+function CardboardSetting() {
+  const on = useWorldOfCardboard();
+  return (
+    <div className="panel-cut-lg space-y-3 border border-zinc-800 bg-zinc-900 p-4">
+      <div>
+        <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-400">World of Cardboard</h2>
+        <p className="mt-1 text-xs text-zinc-600">
+          The book&rsquo;s optional rule, for the whole table. On: when you push or pull someone into a Wall, they enter
+          the Wall&rsquo;s space, destroy it and replace it with Rubble, and the push or pull ends — cinematic, super-hero
+          strength. Off: a Wall stops them like anything solid (they can still be pushed along it) — a grounded, human
+          level of strength. GM-only.
+        </p>
+      </div>
+      <div className="flex gap-2" role="radiogroup" aria-label="World of Cardboard">
+        {[
+          [true, 'On'],
+          [false, 'Off'],
+        ].map(([v, label]) => (
+          <button
+            key={label}
+            type="button"
+            role="radio"
+            aria-checked={on === v}
+            onClick={() => socket.emit('table_settings:set', { worldOfCardboard: v })}
+            className={`min-h-11 flex-1 panel-cut-sm border px-3 text-sm font-semibold ${
+              on === v ? 'border-brand-500 bg-brand-600 text-white' : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:border-brand-500'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
     </div>
   );

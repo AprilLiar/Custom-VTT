@@ -217,6 +217,9 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
     // Where a square is stored (lanes keep tiles as space index, row 0).
     let storedOf = (sq) => ({ col: sq.col, row: sq.row });
     let lanes = 1;
+    // **World of Cardboard (optional rule, book p.58 — a table setting, on by
+    // default):** off, a Wall stops a push or pull (they slide along it).
+    const cardboard = (await one('SELECT world_of_cardboard FROM table_settings WHERE id = 1'))?.world_of_cardboard !== 0;
     // The arena's edge (phase D): the lanes' ends, or the map image's padding.
     let bounds = null;
     if (mode === 'simple') {
@@ -550,6 +553,7 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
       });
       // Where comebacks land when the board itself has no edge.
       b.home = bounds;
+      b.cardboard = cardboard;
       if (pyroclasm && bounds) b.trapsBeyond = bounds;
       if (arena.has('trick_room') && bounds) b.wrap = bounds;
       return b;

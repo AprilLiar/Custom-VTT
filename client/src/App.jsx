@@ -14,6 +14,7 @@ import HomebrewPage from './components/HomebrewPage.jsx';
 import ConnectionBanner from './components/ConnectionBanner.jsx';
 import GmToolsWidget from './components/GmToolsWidget.jsx';
 import ContestWindow from './components/ContestWindow.jsx';
+import { getStage } from './lib/api.js';
 import ScenePage from './components/ScenePage.jsx';
 import EventsPage from './components/EventsPage.jsx';
 import { useControl } from './lib/useControl.js';
@@ -127,6 +128,15 @@ function Shell() {
   const navigate = useNavigate();
   const lastActiveSceneId = useRef(undefined);
   useEffect(() => {
+    // Seed the ref from the stage as it is now: without it, the first unrelated
+    // update after a page load (a setting toggled, a token moved) looked like a
+    // switch and yanked everyone to /scene.
+    let alive = true;
+    getStage()
+      .then((stage) => {
+        if (alive && lastActiveSceneId.current === undefined) lastActiveSceneId.current = stage?.activeScene?.id ?? null;
+      })
+      .catch(() => {});
     const onStageUpdated = (stage) => {
       const id = stage?.activeScene?.id ?? null;
       if (id === lastActiveSceneId.current) return;
@@ -134,7 +144,10 @@ function Shell() {
       if (id != null) navigate('/scene', { replace: true });
     };
     socket.on('stage:updated', onStageUpdated);
-    return () => socket.off('stage:updated', onStageUpdated);
+    return () => {
+      alive = false;
+      socket.off('stage:updated', onStageUpdated);
+    };
   }, [navigate]);
 
   useEffect(() => {

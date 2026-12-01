@@ -92,6 +92,19 @@ test('World of Cardboard: a push into a Wall smashes it into Rubble and ends the
   assert.deepEqual(keys(m.map((x) => x.smashed)), ['3,4', '3,6', '4,5']);
 });
 
+test('World of Cardboard off (table setting): a Wall stops the push, which may run along it', () => {
+  const walls = [{ col: 4, row: 5, kind: 'wall' }, { col: 3, row: 4, kind: 'wall' }, { col: 3, row: 6, kind: 'wall' }];
+  const boxed = Object.assign(makeBoard({ bounds, tiles: walls }), { cardboard: false });
+  const m = forcedMoves(boxed, sq(3, 5), sq(2, 5), 3);
+  assert.ok(m.every((x) => x.ends !== 'wall' && !x.smashed), JSON.stringify(m));
+  assert.ok(m.every((x) => x.path.length === 0 || !x.path.some((p) => walls.some((w) => w.col === p.col && w.row === p.row))), 'never into a Wall');
+  // One Wall straight ahead: pushed along it instead (each space still farther away).
+  const one = Object.assign(makeBoard({ bounds, tiles: [{ col: 4, row: 5, kind: 'wall' }] }), { cardboard: false });
+  const along = forcedMoves(one, sq(3, 5), sq(2, 5), 2);
+  assert.ok(along.some((x) => x.ends === 'full' && x.path.length === 2), JSON.stringify(along));
+  assert.ok(along.every((x) => !x.smashed));
+});
+
 test('the Outside: off the edge only from where they started; otherwise they stop at the edge', () => {
   const b = makeBoard({ bounds });
   const off = forcedMoves(b, sq(9, 5), sq(8, 5), 2);

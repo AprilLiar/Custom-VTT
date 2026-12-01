@@ -241,15 +241,16 @@ export default function CombatMap({
 
   // Map tiles: a grid cell's square in stage pixels (only cells that can hold
   // a token).
-  const tileQuadOf = (col, row) => {
+  // …and in the map picture's own pixels (the tile layer draws in these under
+  // one zoom/pan transform — see MapTileLayer's `frame`).
+  const tileBaseQuadOf = (col, row) => {
     if (!ready) return null;
     const inside = cellInside(natural.width, natural.height, grid, col, row);
     if (!inside && !boundless) return null;
     const r = inside ? cellRect(natural.width, natural.height, grid, col, row) : { x: grid.offsetX + col * grid.size, y: grid.offsetY + row * grid.size, width: grid.size, height: grid.size };
-    const a = toStagePx(r.x, r.y);
-    const b = toStagePx(r.x + r.width, r.y + r.height);
-    return [[a.x, a.y], [b.x, a.y], [b.x, b.y], [a.x, b.y]];
+    return [[r.x, r.y], [r.x + r.width, r.y], [r.x + r.width, r.y + r.height], [r.x, r.y + r.height]];
   };
+  const tileQuadOf = (col, row) => tileBaseQuadOf(col, row)?.map(([x, y]) => [fit.left + x * fit.scale, fit.top + y * fit.scale]) ?? null;
 
   // **Map borders:** an edge's two ends in stage pixels ('v': a square's left
   // edge, 'h': its top), and the edge nearest the pointer — only edges that
@@ -598,6 +599,8 @@ export default function CombatMap({
           tiles={tiles.filter((t) => t.kind !== 'copy')}
           squareAt={cellUnder}
           quadOf={tileQuadOf}
+          baseQuadOf={tileBaseQuadOf}
+          frame={{ scale: fit.scale, x: fit.left, y: fit.top }}
           width={stageWidth}
           height={stageHeight}
           rootRef={rootRef}

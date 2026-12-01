@@ -233,14 +233,16 @@ export const swapAllowed = (b, sa, sb) => teleportSteps(b.edges, sa, sb, gridDis
 // ------------------------------------------------------------------ Forced Movement (push and pull)
 
 // Every way a push (away from `origin`) or pull (toward it) of `distance` can
-// go (book p.59, with World of Cardboard always on — decided):
+// go (book p.59; World of Cardboard, p.58, unless the board says `cardboard: false`):
 //   - each lateral step is strictly farther from (push) or closer to (pull)
 //     the origin than the last; a pull of someone adjacent spins them into any
 //     space adjacent to both — on the diamond grid no space is laterally
 //     adjacent to both, so (decided) it is the spaces adjacent to the puller
 //     that touch the target's corner: one diagonal hop around them;
-//   - only into empty spaces — except a Wall, which they smash into: it
-//     becomes Rubble, they enter its space, and the movement ends;
+//   - only into empty spaces — except a Wall under World of Cardboard (the
+//     table setting, on by default), which they smash into: it becomes
+//     Rubble, they enter its space, and the movement ends. Without it a Wall
+//     stops them like any full space (they may be pushed along it);
 //   - Rubble and Pits end it at once; Traps on the way are triggered;
 //   - the Outside: only off an edge they started the push on; otherwise they
 //     stop at the edge;
@@ -284,8 +286,8 @@ export function forcedMoves(b, target, origin, distance, { pull = false, upTo = 
         }
         continue;
       }
-      if (has(b, n, 'wall')) {
-        // World of Cardboard (decided: always on): through the Wall, which becomes Rubble.
+      if (has(b, n, 'wall') && b.cardboard !== false) {
+        // World of Cardboard: through the Wall, which becomes Rubble.
         if (occupant(b, n) != null) continue;
         done([...path, n], 'wall', { smashed: n });
         moved = true;

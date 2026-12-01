@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Fence, Lock, LockOpen, Shapes, Trash2, X } from 'lucide-react';
 import { BORDER_STYLE, setBorderTool, useBorderTool } from '../lib/borderTool.js';
 import { useControl } from '../lib/useControl.js';
@@ -112,14 +112,37 @@ const pointsAttr = (quad) => quad.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1
 // Everything a view needs to show and edit its tiles: the drawn layer (an SVG
 // of the view's size), and the popup. `rootRef` is the view's positioned root,
 // whose top-left is (0, 0) of `quadOf`.
-export function MapTileLayer({ active = true, mode, tiles, squareAt, quadOf, width, height, rootRef, zIndex = 1 }) {
-  const squares = useMemo(() => [...groupSquares(tiles).values()], [tiles]);
+//
+// **Many tiles stay cheap (performance, decided):** every stage update hands a
+// new `tiles` array, so the squares are rebuilt only when the tiles' content
+// changes, and each square is a memoized component that redraws only when its
+// own kinds, corners or look change. A view whose squares are a plain scale +
+// offset of fixed positions (the Combat map: zoom and pan) passes `baseQuadOf`
+// (corners in its own unscaled pixels) and `frame` ({ scale, x, y }): the
+// squares are drawn once in those pixels under one SVG transform, so zooming
+// and panning change a single attribute instead of every tile's paths.
+export function MapTileLayer({ active = true, mode, tiles, squareAt, quadOf, baseQuadOf = null, frame = null, width, height, rootRef, zIndex = 1 }) {
+  const tilesKey = useMemo(() => JSON.stringify(tiles), [tiles]);
+  // An unchanged square keeps its object, so its memoized drawing is skipped.
+  const squareCache = useRef(new Map());
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt by content, not by identity
+  const squares = useMemo(() => {
+    const next = new Map();
+    const list = [...groupSquares(tiles).values()].map((sq) => {
+      const key = `${squareKey(sq.col, sq.row)}|${JSON.stringify(sq)}`;
+      const kept = squareCache.current.get(key) ?? sq;
+      next.set(key, kept);
+      return kept;
+    });
+    squareCache.current = next;
+    return list;
+  }, [tilesKey]);
   const [drag, setDrag] = useState(null); // { key, from, pointerId, startX, startY, x, y, moved }
   const [paletteDrag, setPaletteDrag] = useState(null); // { kind, x, y }
   const [popup, setPopup] = useState(null); // { col, row }
   // A move shows where it landed straight away; the next stage update clears it.
   const [pending, setPending] = useState(null);
-  useEffect(() => setPending(null), [tiles]);
+  useEffect(() => setPending(null), [tilesKey]);
   const { controls } = useControl();
   const isLocked = useObstacleLock();
   // Movable: every tile of the square is yours (the GM: always), lock off.
@@ -241,6 +264,19 @@ export function MapTileLayer({ active = true, mode, tiles, squareAt, quadOf, wid
     setDrag(null);
   };
 
+  // Stable handlers for the memoized squares (they call the latest ones).
+  const live = useRef({});
+  live.current = { onDown, onMove, onUp, cancel: () => setDrag(null) };
+  const handlers = useMemo(
+    () => ({
+      down: (e, sq) => live.current.onDown(e, sq),
+      move: (e) => live.current.onMove(e),
+      up: (e) => live.current.onUp(e),
+      cancel: () => live.current.cancel(),
+    }),
+    []
+  );
+
   // Where a drop would land, and what is being carried.
   const carrying = drag?.moved ? { kinds: drag.kinds, x: drag.x, y: drag.y } : paletteDrag ? { kinds: [paletteDrag.kind], x: paletteDrag.x, y: paletteDrag.y } : null;
   const target = carrying ? squareAt(carrying.x, carrying.y) : null;
@@ -268,32 +304,25 @@ export function MapTileLayer({ active = true, mode, tiles, squareAt, quadOf, wid
     <>
       <svg className="pointer-events-none absolute left-0 top-0" width={width} height={height} style={{ zIndex }} aria-hidden>
         {targetQuad && <polygon points={pointsAttr(targetQuad)} fill={HIGHLIGHT} />}
-        {shown.map((sq) => {
-          const quad = quadOf(sq.col, sq.row);
-          if (!quad) return null;
-          const lifted = drag?.moved && drag.from.col === sq.col && drag.from.row === sq.row;
-          const isTarget = target && target.col === sq.col && target.row === sq.row;
-          return (
-            <g key={squareKey(sq.col, sq.row)} data-map-tile={squareKey(sq.col, sq.row)}>
-              <TileFrame quad={quad} kinds={sq.kinds} opacity={lifted ? 0.3 : isTarget ? 0.35 : 1} />
-              {/* The hit area: the whole square. */}
-              <polygon
-                points={pointsAttr(quad)}
-                fill="transparent"
-                // **Locked (decided, revised): the obstacles are only a picture** —
-                // the pointer goes through them, so a drag that starts on one
-                // pans the camera and a tap reaches what is underneath.
-                style={{ pointerEvents: isLocked ? 'none' : 'all', cursor: lifted ? 'grabbing' : 'pointer', touchAction: isLocked ? 'auto' : 'none' }}
-                onPointerDown={(e) => onDown(e, sq)}
-                onPointerMove={onMove}
-                onPointerUp={onUp}
-                onPointerCancel={() => setDrag(null)}
-              >
-                <title>{displayKinds(sq.kinds).map((k) => TILE_BY_KEY[k]?.name).join(' + ')}</title>
-              </polygon>
-            </g>
-          );
-        })}
+        <g transform={frame ? `matrix(${frame.scale} 0 0 ${frame.scale} ${frame.x} ${frame.y})` : undefined}>
+          {shown.map((sq) => {
+            const quad = (baseQuadOf ?? quadOf)(sq.col, sq.row);
+            if (!quad) return null;
+            const lifted = Boolean(drag?.moved && drag.from.col === sq.col && drag.from.row === sq.row);
+            const isTarget = target && target.col === sq.col && target.row === sq.row;
+            return (
+              <TileSquare
+                key={squareKey(sq.col, sq.row)}
+                sq={sq}
+                qk={pointsAttr(quad)}
+                opacity={lifted ? 0.3 : isTarget ? 0.35 : 1}
+                lifted={lifted}
+                locked={isLocked}
+                handlers={handlers}
+              />
+            );
+          })}
+        </g>
         {targetQuad && preview && <TileFrame quad={targetQuad} kinds={preview} opacity={0.85} />}
         {brushQuad && (
           <g data-tile-brush-ghost={brush}>
@@ -324,6 +353,32 @@ export function MapTileLayer({ active = true, mode, tiles, squareAt, quadOf, wid
     </>
   );
 }
+
+// One placed square: its tiles' art and the hit area (the whole square).
+// Memoized: `qk` is its corners as an SVG points string, so a re-render of the
+// layer leaves it alone unless something about this square changed.
+const TileSquare = memo(function TileSquare({ sq, qk, opacity, lifted, locked, handlers }) {
+  const quad = useMemo(() => qk.split(' ').map((p) => p.split(',').map(Number)), [qk]);
+  return (
+    <g data-map-tile={squareKey(sq.col, sq.row)}>
+      <TileFrame quad={quad} kinds={sq.kinds} opacity={opacity} />
+      <polygon
+        points={qk}
+        fill="transparent"
+        // **Locked (decided, revised): the obstacles are only a picture** —
+        // the pointer goes through them, so a drag that starts on one
+        // pans the camera and a tap reaches what is underneath.
+        style={{ pointerEvents: locked ? 'none' : 'all', cursor: lifted ? 'grabbing' : 'pointer', touchAction: locked ? 'auto' : 'none' }}
+        onPointerDown={(e) => handlers.down(e, sq)}
+        onPointerMove={handlers.move}
+        onPointerUp={handlers.up}
+        onPointerCancel={handlers.cancel}
+      >
+        <title>{displayKinds(sq.kinds).map((k) => TILE_BY_KEY[k]?.name).join(' + ')}</title>
+      </polygon>
+    </g>
+  );
+});
 
 // A placed square's tiles: each one's description, with Remove (and Destroy
 // for a Wall or Rubble). Opens above the square, or below if there is no room.
