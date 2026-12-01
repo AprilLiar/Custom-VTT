@@ -6,6 +6,7 @@ import { socket } from '../socket.js';
 import { DESTRUCTIBLE, TILES, TILE_BY_KEY, displayKinds, groupSquares, mergeInto, placeTile, squareKey } from '../lib/mapTiles.js';
 import { MAX_LAYERS, quadCenter, quadSize, tileShapes } from '../lib/tileArt.js';
 import { beginTileDrag, subscribeTileDrag } from '../lib/combatDrag.js';
+import { getTileBrush, setTileBrush, useTileBrush } from '../lib/tileBrush.js';
 
 // Map tiles on the Scene (decided, new) — the Combat map and Simple Combat
 // lanes share everything here; each view only says where its squares are:
@@ -126,6 +127,58 @@ export function MapTileLayer({ active = true, mode, tiles, squareAt, quadOf, wid
 
   const latest = useRef({});
   latest.current = { squareAt, mode, active };
+
+  // **The tile brush (decided):** with a tile selected in the palette, the
+  // square under the pointer shows its ghost, and each left-click on the view
+  // places one there (the click goes to the brush, not to a token or tile under
+  // it). Listening on window in the capture phase gets the click first.
+  const brush = useTileBrush();
+  const [brushAt, setBrushAt] = useState(null); // { col, row }
+  useEffect(() => {
+    setBrushAt(null);
+    if (!brush || !active) return undefined;
+    const onView = (e) => {
+      const root = rootRef?.current;
+      if (!root || !root.contains(e.target)) return false;
+      // Buttons, fields and dialogs drawn over the view keep their clicks.
+      return !e.target.closest?.('button, input, textarea, select, a, [role="dialog"], [data-no-brush]');
+    };
+    const onMove = (e) => {
+      const sq = onView(e) ? latest.current.squareAt(e.clientX, e.clientY) : null;
+      setBrushAt((was) => (was?.col === sq?.col && was?.row === sq?.row ? was : sq));
+    };
+    // The click that follows a placement is the brush's too (no token selection).
+    let placed = false;
+    const onClick = (e) => {
+      if (!placed) return;
+      placed = false;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const onDown = (e) => {
+      placed = false;
+      if (e.button !== 0 || !onView(e)) return;
+      const sq = latest.current.squareAt(e.clientX, e.clientY);
+      if (!sq) return;
+      e.preventDefault();
+      e.stopPropagation();
+      placed = true;
+      socket.emit('map_tile:place', { mode: latest.current.mode, col: sq.col, row: sq.row, kind: brush });
+    };
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('click', onClick, true);
+    const root = rootRef?.current;
+    const cursor = root?.style.cursor;
+    if (root) root.style.cursor = 'copy';
+    return () => {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('click', onClick, true);
+      if (root) root.style.cursor = cursor ?? '';
+    };
+  }, [brush, active, rootRef]);
+  const brushQuad = brush && brushAt && !paletteDrag && !drag?.moved ? quadOf(brushAt.col, brushAt.row) : null;
   useEffect(
     () =>
       subscribeTileDrag((ev) => {
@@ -242,6 +295,11 @@ export function MapTileLayer({ active = true, mode, tiles, squareAt, quadOf, wid
           );
         })}
         {targetQuad && preview && <TileFrame quad={targetQuad} kinds={preview} opacity={0.85} />}
+        {brushQuad && (
+          <g data-tile-brush-ghost={brush}>
+            <TileFrame quad={brushQuad} kinds={brush === 'pit_trap' ? ['pit', 'trap'] : [brush]} opacity={0.5} />
+          </g>
+        )}
         {carrying && !targetQuad && (() => {
           const [x, y] = toLocal(carrying.x, carrying.y);
           const r = 22;
@@ -359,12 +417,34 @@ const SWATCH = [[2, 2], [34, 2], [34, 34], [2, 34]];
 // place it; tap it for a brief description of what it does.
 export function MapTilePalette({ mode, left = 0, role, lockOnly = false }) {
   const [open, setOpen] = useState(false);
-  const [info, setInfo] = useState(null); // tile key
+  // **Selecting a tile (decided):** a click selects it — the brush (see
+  // lib/tileBrush.js) — and shows its card; the same one again deselects.
+  const info = useTileBrush();
+  const setInfo = (fn) => setTileBrush(typeof fn === 'function' ? fn(getTileBrush()) : fn);
   const boxRef = useRef(null);
   const isLocked = useObstacleLock();
+  const borders = useBorderTool();
+  // Closing the palette, or another mode, puts the selected tile down.
   useEffect(() => {
-    if (!open) setInfo(null);
+    if (!open) setTileBrush(null);
   }, [open]);
+  useEffect(() => setTileBrush(null), [mode]);
+  // …and so does leaving the Scene page (the palette unmounts).
+  useEffect(() => () => setTileBrush(null), []);
+  // One tool at a time: the Borders tool and the tile brush.
+  useEffect(() => {
+    if (borders.on) setTileBrush(null);
+  }, [borders.on]);
+  useEffect(() => {
+    if (info) setBorderTool({ on: false });
+  }, [info]);
+  // Escape puts it down too.
+  useEffect(() => {
+    if (!info) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setTileBrush(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [info]);
   // The Borders tool is the Combat map's: leaving it puts the tool down.
   useEffect(() => {
     if (mode !== 'combat' || role !== 'gm') setBorderTool({ on: false });
@@ -436,7 +516,9 @@ export function MapTilePalette({ mode, left = 0, role, lockOnly = false }) {
               data-tile-palette={t.key}
               onPointerDown={(e) => beginTileDrag({ kind: t.key }, e)}
               onClick={() => setInfo((k) => (k === t.key ? null : t.key))}
-              className={`flex items-center gap-2 rounded-sm px-1 py-0.5 text-left ${info === t.key ? 'bg-zinc-800' : 'hover:bg-zinc-900'}`}
+              aria-pressed={info === t.key}
+              title={info === t.key ? 'Selected: click squares to place it. Click again to deselect.' : 'Click to select (then click squares to place), or drag it onto a square'}
+              className={`flex items-center gap-2 rounded-sm border px-1 py-0.5 text-left ${info === t.key ? 'border-brand-500 bg-brand-900/50' : 'border-transparent hover:bg-zinc-900'}`}
               style={{ touchAction: 'none', cursor: 'grab' }}
             >
               <svg width="36" height="36" className="shrink-0" aria-hidden>
@@ -460,11 +542,11 @@ export function MapTilePalette({ mode, left = 0, role, lockOnly = false }) {
         </div>
         {info && (
           <div className="relative w-56 panel-cut-sm border border-zinc-700 bg-zinc-950/95 p-2 pr-6 shadow-xl">
-            <button type="button" onClick={() => setInfo(null)} aria-label="Close" className="absolute right-1 top-1 p-1 text-zinc-500 hover:text-zinc-200">
+            <button type="button" onClick={() => setInfo(null)} aria-label="Deselect" className="absolute right-1 top-1 p-1 text-zinc-500 hover:text-zinc-200">
               <X size={14} aria-hidden />
             </button>
             <TileInfo kind={info} />
-            <p className="mt-1 text-[10px] italic text-zinc-500">Drag it onto a square to place it.</p>
+            <p className="mt-1 text-[10px] italic text-zinc-500">Selected: click squares to place it, as many as you like. Click it again (or Esc) to deselect.</p>
           </div>
         )}
       </div>

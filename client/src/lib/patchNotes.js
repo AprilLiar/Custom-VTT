@@ -3,6 +3,6 @@
 // package.json versions — a test checks they match) and rewrite `note` as ONE
 // sentence on every push to main.
 export const PATCH = {
-  version: '0.3.9',
-  note: "Your homebrew Blademaster, Hater, Duel Style and the whole Parasite family now run on their own in fights, including the new Hatred token and Attaching to a host.",
+  version: '0.3.10',
+  note: "Click a tile in the Map Tiles list to select it, then click squares to place as many as you like (dragging still works; click it again, close the list or press Esc to deselect).",
 };
