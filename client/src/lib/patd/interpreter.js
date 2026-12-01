@@ -50,6 +50,11 @@ export const SUPPORTED_OPS = new Set([
   'optional',
   'select',
   'challenge',
+  // Homebrew: the Hater's Hatred token (world.giveHatred).
+  'give_hatred',
+  // Homebrew: the Parasite's Attachment (world.attach / world.detach).
+  'attach',
+  'detach',
   'discard_tokens',
   'add_pool_number',
   'if',
@@ -153,6 +158,8 @@ export const SUPPORTED_EVENTS = new Set([
   'self.bleed',
   'self.damage_taken',
   'warrior_path.trigger',
+  // Homebrew (the Parasite): you Attached to someone (event.target, event.firstThisRound).
+  'self.attached',
   'self.tokens_discarded_by_action_or_ability',
   'self.shield_absorbed',
   'self.shield_absorbed_from_enemy_action',
@@ -287,6 +294,15 @@ const REF_OK = [
   /^self\.availableActions$/,
   // "Holds your Challenge": relative to whoever the rule belongs to.
   /^(targets|bindings)\.[A-Za-z]+\.holdsOwnChallenge$/,
+  // Homebrew (the Hater): whoever holds your Hatred, and their current bar.
+  /^(targets|bindings)\.[A-Za-z]+\.holdsOwnHatred$/,
+  /^event\.(attacker|activeCharacter)\.holdsOwnHatred$/,
+  /^self\.hatredHolder$/,
+  /^self\.hatredHolder\.currentBar\.damage$/,
+  /^self\.damagedByHatredHolderThisTurn$/,
+  // Homebrew (the Parasite): who you are Attached to; a first Attachment this Round.
+  /^self\.attachedHost$/,
+  /^event\.firstThisRound$/,
   /^event\.(attacker|activeCharacter)\.holdsOwnChallenge$/,
   /^context\.(healValue|bleedValue|round|activeCharacter|isOwnTurn|isEnemyTurn|isAlliedTurn)$/,
   /^targets\.[A-Za-z]+$/,
@@ -409,6 +425,21 @@ export function evalValue(v, scope) {
     const [head, ...rest] = v.ref.split('.');
     if (!Object.prototype.hasOwnProperty.call(scope, head)) throw new Unsupported(`ref ${v.ref}`);
     // "…holds your Challenge" (phase G): their Challenger is the rule's owner.
+    // Homebrew (the Parasite): who you are Attached to (world.attachedHostOf).
+    if (head === 'self' && rest[0] === 'attachedHost') {
+      const h = scope.world?.attachedHostOf?.(scope.self) ?? null;
+      return rest.length === 1 ? h : readPath(h, rest.slice(1));
+    }
+    // Homebrew (the Hater): whoever holds your Hatred token (world.hatredHolderOf).
+    if (head === 'self' && rest[0] === 'hatredHolder') {
+      const h = scope.world?.hatredHolderOf?.(scope.self) ?? null;
+      return rest.length === 1 ? h : readPath(h, rest.slice(1));
+    }
+    if (rest[rest.length - 1] === 'holdsOwnHatred') {
+      const who = readPath(scope[head], rest.slice(0, -1));
+      const h = scope.world?.hatredHolderOf?.(scope.self) ?? null;
+      return Boolean(who && h && String(h.id) === String(who.id));
+    }
     if (rest[rest.length - 1] === 'holdsOwnChallenge') {
       const who = readPath(scope[head], rest.slice(0, -1));
       return Boolean(who && scope.self && who.challengeId != null && String(who.challengeId) === String(scope.self.id));
@@ -481,7 +512,8 @@ function givenToFallen(f, scope, ctx) {
 // **Super Tokens (decided, 1e patch review):** tokens only a Super Move grants
 // (Rapid Strike) can't be discarded, stolen, copied or converted by anything.
 const SUPER_TOKENS = ALL_TOKENS.filter((t) => t.kind === 'super').map((t) => t.key);
-const NOT_DISCARDABLE = new Set(['shield', 'armor', 'temp_armor', 'challenge', ...SUPER_TOKENS]);
+// (Untouchable tokens — Hatred — only their giver removes, through the engine.)
+const NOT_DISCARDABLE = new Set(['shield', 'armor', 'temp_armor', 'challenge', ...SUPER_TOKENS, ...ALL_TOKENS.filter((t) => t.untouchable).map((t) => t.key)]);
 const NON_UNIQUE = new Set(['power', 'iron', 'speed', 'burning', 'fatigue', 'weakness']);
 const BASIC = ['power', 'iron', 'speed'];
 const SKIP = '__skip';
@@ -1082,6 +1114,21 @@ function candidatesOf(rawSel, scope, ctx) {
     const anchor = anchorOf(sel, scope);
     pool = pool.filter((f) => (f !== anchor || sel.range.mode === 'target_and_adjacent') && nearAnchor(sel, anchor, f.square));
   } else pool = pool.filter((f) => f.isObstacle || (f.isCopy && sel.range?.mode === 'none') || world.inRange(from, f, sel.range));
+  // Homebrew: "an enemy holding your Hatred / your Challenge", "a character still in play".
+  if (sel.holdsOwnHatred) {
+    const h = world.hatredHolderOf?.(self);
+    pool = pool.filter((f) => h && f.id === h.id);
+  }
+  // Homebrew (the Parasite): "the Attached character", and nobody already carrying someone.
+  if (sel.attachedHost) {
+    const h = world.attachedHostOf?.(self);
+    pool = h ? [h] : [];
+  }
+  if (sel.withoutAttached) pool = pool.filter((f) => !(world.parasitesOf?.(f) ?? []).length);
+  // "Every character to whom your Copies are Attached" (Swarmkeeper Style).
+  if (sel.withOwnCopyAttached) pool = pool.filter((f) => (world.parasitesOf?.(f) ?? []).some((c) => c.isCopy && c.ownerId === self.id));
+  if (sel.holdsOwnChallenge) pool = pool.filter((f) => f.challengeId != null && String(f.challengeId) === String(self.id));
+  if (sel.inPlayOnly) pool = pool.filter((f) => f.square && !f.isCopy && !f.isObstacle && !(f.hp?.max != null && f.hp.bars - f.hp.broken <= 1 && f.hp.current === 0));
   // "Each enemy standing within Fog" (Twilight Sorrow), "standing on an obstacle" (Poltergeist Panic).
   if (sel.inFog) pool = pool.filter((f) => f.square && Boolean(world.inFog?.(f.square)));
   if (sel.standingOnAnyObstacle) pool = pool.filter((f) => f.square && Boolean(world.obstacleAt?.(f.square)));
@@ -1457,7 +1504,8 @@ async function run(node, scope, ctx) {
       const decline = scope.mayDecline;
       scope.mayDecline = false;
       // "One token you hold" (Syphon Style), or one held by someone in range.
-      const pool = node.holder?.ref === 'self' ? [scope.self] : world.fighters().filter((f) => f.id !== scope.self.id && world.inRange(scope.self, f, node.holder?.range));
+      // (Homebrew: "the Attached creature" — Leech.)
+      const pool = node.holder?.ref === 'self' ? [scope.self] : node.holder?.attachedHost ? [world.attachedHostOf?.(scope.self)].filter(Boolean) : world.fighters().filter((f) => f.id !== scope.self.id && world.inRange(scope.self, f, node.holder?.range));
       const options = [];
       for (const f of pool) {
         const held = world.heldTokens(f);
@@ -1733,7 +1781,9 @@ async function run(node, scope, ctx) {
       for (const f of node.target ? await targetsOf(node.target, scope, ctx) : [scope.self]) {
         // An enemy made to move: not their own movement, so Fatigue stays out of it.
         const byEnemy = Boolean(f.side && scope.self.side && f.side !== scope.self.side);
-        const to = await fn(f, { distance, upTo: Boolean(node.upTo), ...(decline ? { allowNone: true } : {}), ...(byEnemy ? { byEnemy } : {}) });
+        // `chooser` (homebrew: Overtake Body — "force them to Move"): someone else picks the squares.
+        const chooser = node.chooser ? asList(val(node.chooser))[0] : null;
+        const to = await fn(f, { distance, upTo: Boolean(node.upTo), ...(decline ? { allowNone: true } : {}), ...(byEnemy ? { byEnemy } : {}), ...(chooser ? { chooser } : {}) });
         if (decline && to == null) return DECLINED;
         // "If it moved, swapped or teleported you" (Dance Form — phase G).
         if (to != null && f.id === scope.self.id) scope.history.selfMoved = true;
@@ -1959,6 +2009,30 @@ async function run(node, scope, ctx) {
     // The character's Warrior's Path rules run as a follow-on event.
     case 'trigger_warrior_path':
       await ctx.emit?.('warrior_path.trigger', scope.self, {});
+      return;
+    // **Homebrew (the Hater):** give the target your Hatred token — refused
+    // while someone still in play holds it (world.giveHatred).
+    case 'give_hatred': {
+      for (const f of await targetsOf(node.target, scope, ctx, 'an enemy')) {
+        if (givenToFallen(f, scope, ctx)) continue;
+        if (await world.giveHatred?.(scope.self, f)) ctx.log(`${scope.self.name} gives ${f.name} their Hatred token`);
+      }
+      return;
+    }
+    // **Homebrew (the Parasite):** Attach to the target — into their space,
+    // following their moves — or let go.
+    case 'attach': {
+      // `attacher`: one of your Copies instead of you (Swarmkeeper Style).
+      const who = node.attacher ? asList(val(node.attacher))[0] : scope.self;
+      if (!who) return;
+      for (const f of await targetsOf(node.target, scope, ctx, 'someone')) {
+        if (await world.attach?.(who, f)) ctx.log(`${who.name} Attaches to ${f.name}`);
+        break;
+      }
+      return;
+    }
+    case 'detach':
+      await world.detach?.(scope.self);
       return;
     case 'add_pool_number': {
       const v = val(node.value);

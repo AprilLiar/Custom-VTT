@@ -208,7 +208,7 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
     const weight = WEIGHT_BY_KEY[mode === 'simple' ? scene?.simple_weight : scene?.combat_weight] ?? MIDDLEWEIGHT;
     // Squares: a map cell, or a lane space as (column, lane).
     let squareOf = (r) => (r.grid_col != null ? { col: r.grid_col, row: r.grid_row } : null);
-    const tiles = await all('SELECT id, col, row, kind, owner_id, placed_by FROM map_tiles WHERE scene_id = ? AND mode = ?', [sceneId, mode]);
+    const tiles = await all('SELECT id, col, row, kind, owner_id, placed_by, attached_to FROM map_tiles WHERE scene_id = ? AND mode = ?', [sceneId, mode]);
     // **Map borders (Combat map only):** walking never crosses them, teleports
     // not through purple, range not through those that block it (borders.js).
     const borders = mode === 'combat' ? await loadMapBorders(sceneId) : [];
@@ -280,6 +280,8 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
         tokens: { ...state.tokens },
         // Whose Challenge this fighter holds (their Challenger's combatant id).
         challengeId: state.challenge_id ?? null,
+        // Attached (homebrew: the Parasite): the combatant they share a space with.
+        attachedTo: r.attached_to ?? null,
         bleeding: state.hp.max != null && state.hp.current <= weight.bleed,
         dizzy: Boolean(state.hp.dizzy),
         hp: state.hp,
@@ -347,6 +349,8 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
         abilityIds: [],
         stance: owner.stance,
         prefs: owner.prefs,
+        // Attached to a character (homebrew: Swarmkeeper Style).
+        attachedTo: t.attached_to ?? null,
       };
     };
     const copies = tiles.filter((t) => t.kind === 'copy').map(copyOf).filter(Boolean);
@@ -466,7 +470,7 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
           await saveHp(f.id, next);
           vipSpent = true;
         }
-        result = { before, landed: before.current + delta, row, down: !atZero(before) && atZero(next) };
+        result = { before, landed: before.current + delta, row, down: !atZero(before) && atZero(next), barLost: next.broken > before.broken };
         f.bleeding = next.current <= weight.bleed;
         f.dizzy = Boolean(next.dizzy);
         f.hp = next;
@@ -487,6 +491,10 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
       if (result.down && vipFell(f)) await victoryCheck(world.env, world, fighters);
       // **Their Challenge drops (1e patch review):** falling to 0 HP, everyone holding theirs discards it.
       if (result.down) await dropChallengesOf(f);
+      // **Hatred (homebrew):** its holder lost a Health Bar or fell — the giver heals twice.
+      if (delta < 0 && (result.barLost || result.down)) await hatredLoss(f, result.down);
+      // Attached (homebrew): a host Taken Out is not present — its Parasites let go.
+      if (result.down) for (const p of parasitesOf(f)) await detach(p, 'host gone');
       // **Handcuffs (Tilt):** one falls to 0 HP — their partner gains 3 Fatigue.
       if (result.down) {
         const partner = fighters.find((x) => x.id === partnerOf(battle, f.id));
@@ -518,6 +526,14 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
     const arena = new Set(battle.arena);
     const endless = mode === 'combat' && (arena.has('endless_field') || arena.has('pyroclasm'));
     const pyroclasm = arena.has('pyroclasm');
+    // **Attached (homebrew: the Parasite):** whoever a fighter is Attached to,
+    // while that host is still present (in play and not Taken Out).
+    const hostOf = (p) => {
+      const h = p?.attachedTo != null ? fighters.find((x) => x.id === p.attachedTo) : null;
+      return h && h.square && !atZero(h.hp) ? h : null;
+    };
+    // (A Copy may be Attached too — Swarmkeeper Style.)
+    const parasitesOf = (h) => [...fighters, ...copies].filter((p) => p.attachedTo === h.id && p.id !== h.id);
     const board = () => {
       const b = makeBoard({
         bounds: endless ? null : bounds,
@@ -525,7 +541,8 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
         // (A Bomb fills its space: nobody enters it, a push stops before it.)
         units: [
           // (Someone at zero HP is Empty Space — anyone walks over them; 1e patch review.)
-          ...[...fighters, ...copies].filter((f) => f.square && (f.isCopy || !f.hp || !atZero(f.hp))).map((f) => ({ id: f.id, square: f.square, size: f.size ?? 1 })),
+          // (An Attached Parasite shares its host's space: the host fills it.)
+          ...[...fighters, ...copies].filter((f) => f.square && (f.isCopy || !f.hp || !atZero(f.hp)) && !(f.attachedTo != null && hostOf(f))).map((f) => ({ id: f.id, square: f.square, size: f.size ?? 1 })),
           ...tileList.filter((t) => t.kind === 'bomb').map((t) => ({ id: `bomb:${t.col},${t.row}`, square: { col: t.col, row: t.row }, size: 1 })),
         ],
         exits: arena.has('cage_match') || arena.has('trick_room') || endless ? 'none' : mode === 'simple' ? 'cols' : 'all',
@@ -555,6 +572,59 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
     // `quiet`: no stage update yet (a swap's steps — the board shows only its end).
     // **A Challenger falls or leaves play (decided, 1e patch review):** everyone
     // holding their Challenge discards it at once (no protection stops it).
+    // **The Hatred token (homebrew: the Hater).** The giver's own runtime
+    // state names its holder (`hatredTarget`); the holder shows a Hatred
+    // token. When the holder loses a Health Bar or is Taken Out, the giver
+    // heals twice; Taken Out (or out of play) frees the giver to choose anew.
+    const hatersOf = (f) => (world.env ? fighters.filter((h) => h.id !== f.id && fighterRt(world.env.rt, h.id).state?.hatredTarget === f.id) : []);
+    async function hatredLoss(f, out) {
+      for (const h of hatersOf(f)) {
+        if (!atZero(h.hp) && h.square) {
+          await world.heal(h, weight.heal);
+          await world.heal(h, weight.heal);
+          await postCard('reminder', { title: 'Hatred', text: `${f.name} ${out ? 'is Taken Out' : 'loses a Health Bar'}: ${h.name} heals twice.`, fighters: [{ name: h.name }], automatic: 'ability', notice: true });
+        }
+        if (out) await releaseHatred(h, f);
+      }
+    }
+    async function releaseHatred(h, f) {
+      if (!world.env) return;
+      delete fighterRt(world.env.rt, h.id).state.hatredTarget;
+      if ((f.tokens.hatred ?? 0) > 0) await world.discardTokens(f, ['hatred'], 1);
+    }
+    // Attaching (homebrew: the Parasite): into the host's space, sharing it.
+    const attaching = new Set();
+    async function detach(p, why = '') {
+      if (p.attachedTo == null) return;
+      const host = fighters.find((x) => x.id === p.attachedTo);
+      p.attachedTo = null;
+      await queued(() => (p.isCopy ? run('UPDATE map_tiles SET attached_to = NULL WHERE id = ?', [p.rowId]) : run('UPDATE combatants SET attached_to = NULL WHERE id = ?', [p.id])));
+      markDirty();
+      if (host && !p.isCopy) await postCard('reminder', { title: 'Detached', text: `${p.name} is no longer Attached to ${host.name}${why === 'host gone' ? ' (they are not present)' : ''}.`, fighters: [{ name: p.name }], automatic: 'ability', notice: true });
+    }
+    async function attach(p, host) {
+      if (!p || !host || p.id === host.id || host.isCopy || !host.square || atZero(host.hp)) return false;
+      if (p.attachedTo != null && p.attachedTo !== host.id) await detach(p, 'reattach');
+      p.attachedTo = host.id;
+      await queued(() => (p.isCopy ? run('UPDATE map_tiles SET attached_to = ? WHERE id = ?', [host.id, p.rowId]) : run('UPDATE combatants SET attached_to = ? WHERE id = ?', [host.id, p.id])));
+      attaching.add(p.id);
+      try {
+        await setSquare(p, host.square, 'teleport');
+      } finally {
+        attaching.delete(p.id);
+      }
+      // "The first time you Attach to a character this Round" (Shifting Style).
+      let first = true;
+      if (world.env && !p.isCopy) {
+        const st = fighterRt(world.env.rt, p.id).state;
+        const round = world.context?.round ?? 0;
+        if (st.attachedRound?.round !== round) st.attachedRound = { round, ids: [] };
+        first = !st.attachedRound.ids.includes(host.id);
+        if (first) st.attachedRound.ids.push(host.id);
+        await emitEvent(world.env, 'self.attached', p, { target: host, firstThisRound: first });
+      }
+      return true;
+    }
     async function dropChallengesOf(f) {
       const holders = fighters.filter((x) => x.challengeId === f.id && x.id !== f.id);
       if (!holders.length) return;
@@ -572,6 +642,8 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
       if (f.isCopy) {
         // A Copy moves as its tile; one that goes Outside is gone.
         if (!sq) return destroyCopy(f);
+        // An Attached Copy moved by anything but its host lets go.
+        if (f.attachedTo != null && how !== 'follow' && !attaching.has(f.id)) await detach(f, 'moved');
         const at = storedOf(sq);
         const was = f.square ? storedOf(f.square) : null;
         await queued(() => run('UPDATE map_tiles SET col = ?, row = ? WHERE id = ?', [at.col, at.row, f.rowId]));
@@ -592,8 +664,24 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
         }
       });
       const from = f.square;
-      if (!(from && sq && from.col === sq.col && from.row === sq.row)) recordMove(f, from, sq, how);
+      if (!(from && sq && from.col === sq.col && from.row === sq.row)) recordMove(f, from, sq, how === 'follow' ? 'move' : how);
       f.square = sq ? { col: sq.col, row: sq.row } : null;
+      // **Attached (homebrew):** a Parasite moved by anything but its host lets go
+      // (an unbreakable Attachment holds — Common Hearth); a host that moves
+      // carries its Parasites, a Teleport doesn't (Symbiote: an ally's does),
+      // and a host that leaves play drops them.
+      if (f.attachedTo != null && how !== 'follow' && !attaching.has(f.id) && !(from && sq && from.col === sq.col && from.row === sq.row)) {
+        if (!(sq && hasMod(modsOf(f), 'attachment.unbreakable', (v) => v !== false))) await detach(f, 'moved');
+      }
+      if (from && !(sq && from.col === sq.col && from.row === sq.row)) {
+        for (const p of parasitesOf(f)) {
+          const keepsOnTeleport =
+            hasMod(modsOf(p), 'attachment.unbreakable', (v) => v !== false) || (hasMod(modsOf(p), 'attachment.follows_ally_teleport', (v) => v !== false) && p.side === f.side);
+          if (!sq) await detach(p, 'host gone');
+          else if ((how === 'teleport' || how === 'swap') && !keepsOnTeleport) await detach(p, 'teleport');
+          else await setSquare(p, sq, 'follow', { quiet: true });
+        }
+      }
       // A move shows at once (decided): every step of an Action, one by one.
       markDirty();
       if (!quiet) await flushStage();
@@ -601,6 +689,8 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
       await mcguffinMoved(f, from, sq, how);
       // Leaving play: their Challenge drops (1e patch review).
       if (!sq && from) await dropChallengesOf(f);
+      // Leaving play counts as Taken Out for a Hatred token (homebrew).
+      if (!sq && from) await hatredLoss(f, true);
       // Protect the VIP: a VIP removed from play ends it at once too.
       if (!sq && from && vipFell(f)) await victoryCheck(world.env, world, fighters);
       if (!quiet && from && sq && (how === 'move' || how === 'push' || how === 'pull') && !slidingIds.has(f.id)) await icySlide(f, from, sq);
@@ -850,6 +940,11 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
         if (range?.mode === 'adjacent_to_any_own_copy') {
           return Boolean(to.square) && copies.some((c) => c.ownerId === from.id && c.square && gridDistance(c.square, to.square) === 1);
         }
+        // **Attached (homebrew):** a Parasite and its host count as Adjacent —
+        // measured as if one stood next to the other.
+        if (from?.square && to?.square && from.id !== to.id && ((from.attachedTo === to.id && hostOf(from)) || (to.attachedTo === from.id && hostOf(to)))) {
+          return targetable({ from: from.square, to: { col: from.square.col + 1, row: from.square.row }, range, stanceRange: r, ...sight, enemy: from.side !== to.side });
+        }
         // A Giant measures from (and is measured to) its nearest square.
         const [a, b] = from?.square && to?.square && ((from.size ?? 1) > 1 || (to.size ?? 1) > 1) ? nearestCells(from.square, from.size ?? 1, to.square, to.size ?? 1) : [from?.square, to?.square];
         return targetable({ from: a, to: b, range, stanceRange: r, ...sight, enemy: from.side !== to.side });
@@ -893,6 +988,13 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
       // Copies hold no tokens, Shields or HP (book p.71): those do nothing to them.
       // `giver`: whoever's rule gave them (phase G events).
       gainTokens: async (f, key, n, giver = null) => {
+        // **Common Hearth (homebrew):** an Attached thief takes half the tokens its host gains.
+        const tokenThief = !f.isCopy && key !== 'hatred' ? parasitesOf(f).find((p) => hostOf(p) && hasMod(modsOf(p), 'attachment.steals_half_host_tokens', (x) => x !== false)) : null;
+        if (tokenThief && (Number(n) || 0) >= 2) {
+          const stolen = Math.floor((Number(n) || 0) / 2);
+          n = (Number(n) || 0) - stolen;
+          await world.gainTokens(tokenThief, key, stolen, giver);
+        }
         if (f.isCopy || !TOKEN_BY_KEY[key] || key === 'challenge') return null;
         let amount = Math.max(0, Number(n) || 0);
         if (key === 'speed') {
@@ -931,7 +1033,17 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
         return taken;
       },
       // A new Shield replaces the old or raises it by 1 — whichever is more.
-      gainShield: (f, v) => (f.isCopy ? null : writeTokens(f, (t) => (t.shield = Math.min(capOf('shield'), Math.max(Number(v) || 0, (t.shield ?? 0) + 1))), 'shield')),
+      gainShield: async (f, v) => {
+        if (f.isCopy) return null;
+        // (Homebrew: an Attached thief takes half of the host's Shield.)
+        const thief = parasitesOf(f).find((p) => hostOf(p) && hasMod(modsOf(p), 'attachment.steals_half_host_healing', (x) => x !== false));
+        if (thief && (Number(v) || 0) >= 2) {
+          const stolen = Math.floor((Number(v) || 0) / 2);
+          v = (Number(v) || 0) - stolen;
+          await world.gainShield(thief, stolen);
+        }
+        return writeTokens(f, (t) => (t.shield = Math.min(capOf('shield'), Math.max(Number(v) || 0, (t.shield ?? 0) + 1))), 'shield');
+      },
       // Temporary Armor is binary (book p.24): you have it or you don't.
       tempArmor: (f) => (f.isCopy ? null : writeTokens(f, (t) => (t.temp_armor = 1))),
       // Back to full HP: every bar whole, no Dizzy (Outlast, Tournament Play).
@@ -955,6 +1067,15 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
       markers: (kind) => tileList.filter((t) => t.kind === kind).map((t) => ({ col: t.col, row: t.row })),
       heal: async (f, n) => {
         if (f.isCopy) return 0;
+        // **Malignant Style / Common Hearth (homebrew):** an Attached Parasite
+        // that steals takes half of its host's healing (rounded down).
+        const thief = parasitesOf(f).find((p) => hostOf(p) && hasMod(modsOf(p), 'attachment.steals_half_host_healing', (v) => v !== false));
+        if (thief && (Number(n) || 0) >= 2) {
+          const stolen = Math.floor((Number(n) || 0) / 2);
+          n = (Number(n) || 0) - stolen;
+          await world.heal(thief, stolen);
+          await postCard('reminder', { title: 'Stolen healing', text: `${thief.name} steals ${stolen} of ${f.name}'s healing.`, fighters: [{ name: thief.name }], automatic: 'ability', notice: true });
+        }
         const r = await changeHp(f, Math.max(0, Number(n) || 0));
         const healed = r.before ? Math.max(0, (f.hp?.current ?? 0) - r.before.current) : 0;
         if (healed > 0 && world.env) await emitEvent(world.env, 'self.healed', f, { amount: healed });
@@ -975,6 +1096,18 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
       // opts: { source: 'action' | 'ability' | 'super' | 'trap' | 'fall' |
       // 'burning', ignore, allowIron, mods, unblockable, power, emit }.
       damage: async (f, n, attacker = null, opts = {}) => {
+        // **Common Hearth (homebrew):** an Attached Parasite redirects half of
+        // the damage its host would take to itself (rounded down).
+        if (!f.isCopy && !opts.noRedirect) {
+          const shield = parasitesOf(f).find((p) => hostOf(p) && hasMod(modsOf(p), 'attachment.redirect_half_host_damage', (x) => x !== false));
+          const total = Math.max(0, Number(n) || 0);
+          if (shield && total >= 2) {
+            const half = Math.floor(total / 2);
+            await postCard('reminder', { title: 'Common Hearth', text: `${shield.name} takes ${half} of the damage meant for ${f.name}.`, fighters: [{ name: shield.name }], automatic: 'ability', notice: true });
+            await world.damage(shield, half, attacker, { ...opts, noRedirect: true });
+            n = total - half;
+          }
+        }
         // A Copy has 1 HP: any damage destroys it. **Mirrored Style (the QA
         // pass):** its Copies have 2 HP each, and its Iron may Reduce Hits to them.
         if (f.isCopy) {
@@ -1318,6 +1451,27 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
       // it (1 Shield), unless it is Unblockable by Shields (the Angel's,
       // Showdown) or their Shield already took this Action's damage; someone
       // holding another Challenge picks whose to keep. → { given, blocked, why }
+      // **Attached (homebrew: the Parasite).**
+      attachedHostOf: (f) => hostOf(f),
+      parasitesOf: (f) => parasitesOf(f),
+      attach: (p, host) => attach(p, host),
+      detach: (p) => detach(p),
+      // **Hatred (homebrew):** who holds this fighter's Hatred token now — only
+      // someone still in play counts.
+      hatredHolderOf: (f) => {
+        if (!f || !world.env) return null;
+        const id = fighterRt(world.env.rt, f.id).state?.hatredTarget;
+        const h = id != null ? fighters.find((x) => x.id === id) : null;
+        return h && h.square && !atZero(h.hp) ? h : null;
+      },
+      giveHatred: async (giver, target) => {
+        if (!world.env || !giver || !target || giver.id === target.id || target.isCopy) return false;
+        if (world.hatredHolderOf(giver)) return false;
+        if (!target.square || atZero(target.hp)) return false;
+        fighterRt(world.env.rt, giver.id).state.hatredTarget = target.id;
+        await world.gainTokens(target, 'hatred', 1, giver);
+        return true;
+      },
       challenge: async (target, challenger, opts = {}) => {
         if (!target || !challenger || target.isCopy) return { given: false, why: 'not a fighter' };
         if (target.challengeId === challenger.id) return { given: false, why: `${target.name} already holds ${challenger.name}'s Challenge` };
@@ -1891,6 +2045,15 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
         tookDamageThisTurn: { get: () => Boolean(flag(f, 'tookDamage')), enumerable: false, configurable: true },
         obstaclesDestroyedThisTurn: { get: () => flag(f, 'obstaclesDestroyed') ?? 0, enumerable: false, configurable: true },
         hpLostThisTurn: { get: () => flag(f, 'hpLost') ?? 0, enumerable: false, configurable: true },
+        // Homebrew (Duel Style): damaged this turn by whoever holds your Hatred.
+        damagedByHatredHolderThisTurn: {
+          get: () => {
+            const h = world.hatredHolderOf(f);
+            return Boolean(h && (flag(f, 'damagedByIds') ?? []).includes(h.id));
+          },
+          enumerable: false,
+          configurable: true,
+        },
       });
     }
     return { env, world, fighters, byId, onTrap, movers };

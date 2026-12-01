@@ -42,7 +42,7 @@ export function sceneGrid(sceneRow) {
 export async function loadCombatTokens(sceneId) {
   const rows = await all(
     `SELECT cb.id, cb.character_id, cb.temp_npc_id, cb.grid_col, cb.grid_row,
-            cb.tokens, cb.challenge_id, cb.hp_max, cb.hp_current, cb.hp_bars, cb.hp_broken, cb.dizzy, cb.active_stance_key, cb.level, cb.fighter_kind, cb.infinite_hp, cb.damage_taken, cb.excluded, cb.stooge_unit, cb.stooge_out, cb.stance_lost,
+            cb.tokens, cb.challenge_id, cb.hp_max, cb.hp_current, cb.hp_bars, cb.hp_broken, cb.dizzy, cb.active_stance_key, cb.level, cb.fighter_kind, cb.infinite_hp, cb.damage_taken, cb.excluded, cb.stooge_unit, cb.stooge_out, cb.stance_lost, cb.attached_to,
             COALESCE(c.name, tn.name) AS name,
             cp.id AS profile_id, cp.image_hash AS token_hash, (cp.image_data IS NOT NULL) AS has_token,
             cp.crop_x AS token_crop_x, cp.crop_y AS token_crop_y, cp.crop_w AS token_crop_w, cp.crop_h AS token_crop_h,
@@ -92,6 +92,8 @@ export async function loadCombatTokens(sceneId) {
       col: r.grid_col,
       row: r.grid_row,
       size: sizes.get(r.character_id) ?? 1,
+      // Attached (homebrew: the Parasite): the token it shares a space with — drawn small at its corner.
+      attached_to: r.attached_to ?? null,
       image_url: tokenUrl ?? portraitUrl,
       // A Scene Picture as the token: framed from its top, so the face shows (decided).
       top: Boolean(pictureUrl),

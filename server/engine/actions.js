@@ -344,7 +344,8 @@ export function createActionRunner(kit) {
       let none = false;
       try {
         // (Holding a Challenge, a damaging Action may only target the Challenger.)
-        const challenger = hasDamage(action.effect) && actor.challengeId != null ? actor.challengeId : null;
+        // (Hatred, homebrew: its holder counts as the Hater's Challenger.)
+        const challenger = hasDamage(action.effect) ? (actor.challengeId ?? env.world.hatredHolderOf?.(actor)?.id ?? null) : null;
         none = hasNoTargets(action.effect, { world: env.world, self: actor, state: fighterRt(env.rt, actor.id).state, usage: env.usage, resolution: { gateRating: placement.stop ?? 0 }, history: {}, payment: {}, mustTarget: challenger });
       } catch {
         none = false;
@@ -458,7 +459,8 @@ export function createActionRunner(kit) {
       // "Your Actions may apply to one extra target within range" (Blaster
       // Form), "your next Action … may apply to one additional target" (Amplify).
       extraTargets: isSuper ? 0 : sumMod(env.world.mods?.(actor) ?? [], 'actions.additional_targets_in_stance_range') + sumMod(env.world.mods?.(actor) ?? [], 'next_action.additional_legal_targets'),
-      mustTarget: damaging && actor.challengeId != null ? actor.challengeId : null,
+      // (Hatred, homebrew: the holder of the actor's Hatred counts as their Challenger — a real Challenge first.)
+      mustTarget: damaging ? (actor.challengeId ?? env.world.hatredHolderOf?.(actor)?.id ?? null) : null,
       onUnsupported: (node) => {
         manual.push(describe(node) || node.op);
       },

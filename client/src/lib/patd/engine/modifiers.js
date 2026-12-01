@@ -113,6 +113,16 @@ export const ENFORCED_RULES = new Set([
   // movement (engine/board.js flags set per mover by server/engine/moves.js)
   'action_movement.set',
   'movement.cannot_enter_adjacent_to_self',
+  // Homebrew (Duel Style): you and whoever holds your Challenge can't move apart (engine/moves.js boardFor).
+  'movement.tethered_to_own_challenge_holder',
+  // Homebrew (the Parasite — server/triggers.js): an ally's Teleport keeps you Attached (Symbiote),
+  // nothing breaks it (Common Hearth), half the host's damage comes to you, half its healing and
+  // Shields, half its tokens go to you (Malignant Style, Common Hearth).
+  'attachment.follows_ally_teleport',
+  'attachment.unbreakable',
+  'attachment.redirect_half_host_damage',
+  'attachment.steals_half_host_healing',
+  'attachment.steals_half_host_tokens',
   'walls.treat_as',
   'walls.may_move_over',
   'movement.all_spaces_empty',

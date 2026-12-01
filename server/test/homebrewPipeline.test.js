@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bookContent } from '../patdContent.js';
 import { indexContent } from '../../client/src/lib/patd/content.js';
-import { census } from '../../client/src/lib/patd/coverage.js';
+import { census, continuousSupport } from '../../client/src/lib/patd/coverage.js';
 import { ruleSupport } from '../../client/src/lib/patd/interpreter.js';
 import { HOMEBREW_TOKEN_KEYS, cleanHomebrew, ensureUids, isUid, itemToContent, mergeHomebrew } from '../../client/src/lib/patd/homebrew.js';
 import {
@@ -191,7 +191,9 @@ test('the repo’s homebrew core: automation names real items and parts, and eve
     for (const [uid, e] of Object.entries(autoItem.entries ?? {})) {
       assert.match(e.fingerprint ?? '', /^[0-9a-f]{16}$/, `${id} ${uid}: stamp it (scripts/homebrew-automation.mjs stamp)`);
       assert.match(e.basedOn ?? '', /^[0-9a-f]{40}$/, `${id} ${uid}: basedOn must be a commit`);
-      for (const r of e.rules ?? []) assert.ok(ruleSupport(r).ok, `${id} ${uid}: ${ruleSupport(r).reason}`);
+      // (A passive rule installs enforced modifiers — coverage.js continuousSupport.)
+      const support = (r) => (r.events?.includes('continuous') ? continuousSupport(r) : ruleSupport(r));
+      for (const r of e.rules ?? []) assert.ok(support(r).ok, `${id} ${uid}: ${support(r).reason}`);
     }
   }
   if (!items.length) return;

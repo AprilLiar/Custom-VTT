@@ -190,6 +190,8 @@ export function createHits({ ask, emitEvent }) {
     let fell = false;
     // Who the attacker damaged this turn (Experimental Build: "an enemy you dealt damage to during this turn").
     if (attacker && r.amount > 0) {
+      // …and who damaged the target (Duel Style: "damaged by the holder of your Hatred this turn").
+      if (!(frt.flags.damagedByIds ?? []).includes(attacker.id)) frt.flags.damagedByIds = [...(frt.flags.damagedByIds ?? []), attacker.id];
       const af = fighterRt(rt, attacker.id).flags;
       if (!(af.damagedIds ?? []).includes(target.id)) af.damagedIds = [...(af.damagedIds ?? []), target.id];
     }

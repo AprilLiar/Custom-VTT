@@ -37,6 +37,12 @@ export const UNIQUE_TOKENS = [
   { key: 'inspired', name: 'Inspired', kind: 'unique', source: 'Teacher / Motivating Style', summary: 'Given by the Teacher and Motivating Style.' },
   { key: 'poltergeist', name: 'Poltergeist', kind: 'unique', source: 'Phantom', summary: 'Spend when paying for an Action to modify its properties.' },
   { key: 'training', name: 'Training', kind: 'unique', source: 'Training Style', cap: 4, summary: 'Spend after an Action to improve a number in your Action Pool. Cap 4.' },
+  // **Hatred (homebrew: the Hater Archetype).** Given by a Hater at the start
+  // of their turn; the giver is tracked in their own state (hatredTarget). The
+  // Hater is treated as Challenged by its holder; only the giver can discard
+  // it; when its holder loses a Health Bar or is Taken Out, the giver heals
+  // twice (server/triggers.js hatredLoss).
+  { key: 'hatred', name: 'Hatred', kind: 'unique', untouchable: true, source: 'Hater (homebrew)', summary: "The Hater who gave it treats you as their Challenger. Only they can discard it. When you lose a Health Bar or are Taken Out, they heal twice." },
   { key: 'rapid_strike', name: 'Rapid Strike', kind: 'super', source: 'Underdog — Blur Super Move', summary: 'Spend (your turn or as a Reactive Action) to move 1, then deal 1 damage to an adjacent enemy.' },
 ];
 

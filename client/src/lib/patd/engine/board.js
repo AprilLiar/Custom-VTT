@@ -105,6 +105,8 @@ export const occupant = (b, sq) => b.unitAt.get(key(sq)) ?? null;
 export const isFull = (b, sq, ignore = []) => {
   if (b.blocked?.has(key(sq))) return true;
   if (b.leash && gridDistance(sq, b.leash.at) > b.leash.max) return true;
+  //   b.tethers  [{ at, max }] — Duel Style (homebrew): never farther than now from each
+  if (b.tethers?.some((t) => gridDistance(sq, t.at) > t.max)) return true;
   if (b.open) return false;
   if (has(b, sq, 'wall') && !b.walls) return true;
   return occupant(b, sq) != null && !ignore.includes(occupant(b, sq));

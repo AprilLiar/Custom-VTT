@@ -425,7 +425,15 @@ export default function CombatMap({
 
   const tokenSize = grid.size * fit.scale * 0.88;
   // A token's middle: its square's, or — the Giant's 2×2 — between its four.
+  // An Attached creature (homebrew Parasite) rides small on its host's corner.
+  const hostOf = (t) => (t.attached_to != null ? placed.find((o) => o.id === t.attached_to && o.id !== t.id) : null);
   const tokenCenter = (t) => {
+    const host = hostOf(t);
+    if (host) {
+      const c = tokenCenter(host);
+      const r = tokenSize * (host.size ?? 1) * 0.36;
+      return { x: c.x + r, y: c.y - r };
+    }
     const a = cellCenter(grid, t.col, t.row);
     if (!(t.size > 1)) return toStagePx(a.x, a.y);
     const b = cellCenter(grid, t.col + 1, t.row + 1);
@@ -676,7 +684,7 @@ export default function CombatMap({
               key={t.id}
               token={t}
               center={center}
-              size={tokenSize * (t.size ?? 1) + (t.size > 1 ? grid.size * fit.scale * 0.12 : 0)}
+              size={(tokenSize * (t.size ?? 1) + (t.size > 1 ? grid.size * fit.scale * 0.12 : 0)) * (hostOf(t) ? 0.5 : 1)}
               lifted={isDragged}
               animate={!viewMoved}
               slide={mv ? { how: moveHow(mv), ms: fxBeat.ms } : null}

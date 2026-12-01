@@ -1,4 +1,3238 @@
 {
   "version": 1,
-  "items": {}
+  "items": {
+    "archetype.hb-hater-8ett": {
+      "entries": {
+        "c6nhdfli": {
+          "part": "ability",
+          "name": "Frantic Hater",
+          "rules": [
+            {
+              "events": [
+                "own_turn.start"
+              ],
+              "optional": false,
+              "effect": {
+                "op": "sequence",
+                "steps": [
+                  {
+                    "op": "if",
+                    "condition": {
+                      "operator": "not",
+                      "args": [
+                        {
+                          "ref": "self.hatredHolder"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "op": "sequence",
+                      "steps": [
+                        {
+                          "op": "select",
+                          "binding": "hated",
+                          "selector": {
+                            "kind": "enemy",
+                            "range": {
+                              "mode": "map",
+                              "origin": "self"
+                            },
+                            "count": 1,
+                            "inPlayOnly": true
+                          }
+                        },
+                        {
+                          "op": "give_hatred",
+                          "target": {
+                            "ref": "targets.hated"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "if",
+                    "condition": {
+                      "ref": "self.hatredHolder"
+                    },
+                    "then": {
+                      "op": "sequence",
+                      "steps": [
+                        {
+                          "op": "add_pool_number",
+                          "value": {
+                            "operator": "max",
+                            "args": [
+                              3,
+                              {
+                                "operator": "min",
+                                "args": [
+                                  13,
+                                  {
+                                    "ref": "self.hatredHolder.currentBar.damage"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "target": {
+                            "ref": "self"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "fingerprint": "5a596ea67e7df644",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "daxsqnlg": {
+          "part": "ability",
+          "name": "Focused Hater",
+          "rules": [
+            {
+              "events": [
+                "own_turn.start"
+              ],
+              "optional": false,
+              "effect": {
+                "op": "sequence",
+                "steps": [
+                  {
+                    "op": "if",
+                    "condition": {
+                      "operator": "not",
+                      "args": [
+                        {
+                          "ref": "self.hatredHolder"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "op": "sequence",
+                      "steps": [
+                        {
+                          "op": "select",
+                          "binding": "hated",
+                          "selector": {
+                            "kind": "enemy",
+                            "range": {
+                              "mode": "map",
+                              "origin": "self"
+                            },
+                            "count": 1,
+                            "inPlayOnly": true
+                          }
+                        },
+                        {
+                          "op": "give_hatred",
+                          "target": {
+                            "ref": "targets.hated"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "if",
+                    "condition": {
+                      "ref": "self.hatredHolder"
+                    },
+                    "then": {
+                      "op": "sequence",
+                      "steps": [
+                        {
+                          "op": "add_pool_number",
+                          "value": {
+                            "operator": "max",
+                            "args": [
+                              3,
+                              {
+                                "operator": "min",
+                                "args": [
+                                  13,
+                                  {
+                                    "ref": "self.hatredHolder.currentBar.damage"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "target": {
+                            "ref": "self"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "fingerprint": "aaf4cc3b252fdc05",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "e7inkdvj": {
+          "part": "action",
+          "name": "Pursuit",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "dice",
+                "components": [
+                  {
+                    "kind": "pool_number",
+                    "minimum": 3,
+                    "maximum": null,
+                    "count": 1,
+                    "matching": false,
+                    "consume": true
+                  }
+                ],
+                "rating": {
+                  "ref": "payment.poolNumbers.0"
+                }
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              3
+            ],
+            "effectThresholds": [],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "select",
+                "binding": "hated",
+                "selector": {
+                  "kind": "enemy",
+                  "range": {
+                    "mode": "map",
+                    "origin": "self"
+                  },
+                  "count": 1,
+                  "holdsOwnHatred": true
+                }
+              },
+              {
+                "op": "pull",
+                "distance": 4,
+                "upTo": true,
+                "target": {
+                  "ref": "self"
+                },
+                "origin": {
+                  "ref": "targets.hated"
+                }
+              },
+              {
+                "op": "damage",
+                "amount": 1,
+                "target": {
+                  "ref": "targets.hated"
+                }
+              }
+            ]
+          },
+          "fingerprint": "96f49a0c459d7c86",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "tq3tm5vj": {
+          "part": "ability",
+          "name": "Fused Hater",
+          "rules": [
+            {
+              "events": [
+                "own_turn.start"
+              ],
+              "optional": false,
+              "effect": {
+                "op": "sequence",
+                "steps": [
+                  {
+                    "op": "if",
+                    "condition": {
+                      "operator": "not",
+                      "args": [
+                        {
+                          "ref": "self.hatredHolder"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "op": "sequence",
+                      "steps": [
+                        {
+                          "op": "select",
+                          "binding": "hated",
+                          "selector": {
+                            "kind": "enemy",
+                            "range": {
+                              "mode": "map",
+                              "origin": "self"
+                            },
+                            "count": 1,
+                            "inPlayOnly": true
+                          }
+                        },
+                        {
+                          "op": "give_hatred",
+                          "target": {
+                            "ref": "targets.hated"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "if",
+                    "condition": {
+                      "ref": "self.hatredHolder"
+                    },
+                    "then": {
+                      "op": "sequence",
+                      "steps": [
+                        {
+                          "op": "add_pool_number",
+                          "value": {
+                            "operator": "max",
+                            "args": [
+                              2,
+                              {
+                                "operator": "min",
+                                "args": [
+                                  9,
+                                  {
+                                    "operator": "ceil",
+                                    "args": [
+                                      {
+                                        "operator": "divide",
+                                        "args": [
+                                          {
+                                            "ref": "self.hatredHolder.currentBar.damage"
+                                          },
+                                          2
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "target": {
+                            "ref": "self"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "fingerprint": "acfdd3827f096200",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        }
+      },
+      "name": "Hater"
+    },
+    "archetype.hb-parasite-1mc5": {
+      "entries": {
+        "4pnkneys": {
+          "part": "ability",
+          "name": "Frantic Parasite",
+          "rules": [
+            {
+              "events": [
+                "own_turn.start"
+              ],
+              "optional": false,
+              "effect": {
+                "op": "sequence",
+                "steps": [
+                  {
+                    "op": "schedule",
+                    "at": "next_turn.start",
+                    "effect": {
+                      "op": "detach"
+                    }
+                  },
+                  {
+                    "op": "select",
+                    "binding": "host",
+                    "selector": {
+                      "kind": "unit",
+                      "range": {
+                        "mode": "stance",
+                        "origin": "self"
+                      },
+                      "count": 1,
+                      "excludeSelf": true,
+                      "inPlayOnly": true
+                    }
+                  },
+                  {
+                    "op": "attach",
+                    "target": {
+                      "ref": "targets.host"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "events": [
+                "self.would_be_pushed_or_pulled"
+              ],
+              "optional": false,
+              "condition": {
+                "ref": "self.attachedHost"
+              },
+              "effect": {
+                "op": "reduce_forced_movement",
+                "amount": 2,
+                "minimum": 0
+              }
+            }
+          ],
+          "fingerprint": "be63a6d6f2243254",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "d497kjtx": {
+          "part": "action",
+          "name": "Leech",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "dice",
+                "components": [
+                  {
+                    "kind": "pool_number",
+                    "minimum": 3,
+                    "maximum": null,
+                    "count": 1,
+                    "matching": false,
+                    "consume": true
+                  }
+                ],
+                "rating": {
+                  "ref": "payment.poolNumbers.0"
+                }
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              3,
+              6
+            ],
+            "effectThresholds": [
+              6
+            ],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "conditions": [
+            {
+              "ref": "self.attachedHost"
+            }
+          ],
+          "effect": {
+            "op": "choose",
+            "minimum": 1,
+            "maximum": 1,
+            "unique": true,
+            "resolveOrder": "listed",
+            "chooser": {
+              "ref": "self"
+            },
+            "options": [
+              {
+                "id": "option-1",
+                "effect": {
+                  "op": "repeat",
+                  "minimum": 0,
+                  "maximum": {
+                    "operator": "if",
+                    "args": [
+                      {
+                        "operator": "gte",
+                        "args": [
+                          {
+                            "ref": "resolution.gateRating"
+                          },
+                          6
+                        ]
+                      },
+                      4,
+                      2
+                    ]
+                  },
+                  "effect": {
+                    "op": "sequence",
+                    "steps": [
+                      {
+                        "op": "select_token",
+                        "binding": "loot",
+                        "holder": {
+                          "attachedHost": true
+                        },
+                        "tokenFilter": "non_unique",
+                        "count": 1
+                      },
+                      {
+                        "op": "steal_tokens",
+                        "target": {
+                          "ref": "targets.loot"
+                        },
+                        "recipient": {
+                          "ref": "self"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "id": "option-2",
+                "effect": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "select",
+                      "binding": "target",
+                      "selector": {
+                        "kind": "unit",
+                        "range": {
+                          "mode": "none",
+                          "origin": "self"
+                        },
+                        "count": 1,
+                        "attachedHost": true
+                      }
+                    },
+                    {
+                      "op": "damage",
+                      "amount": {
+                        "operator": "if",
+                        "args": [
+                          {
+                            "operator": "gte",
+                            "args": [
+                              {
+                                "ref": "resolution.gateRating"
+                              },
+                              6
+                            ]
+                          },
+                          2,
+                          1
+                        ]
+                      },
+                      "target": {
+                        "ref": "targets.target"
+                      }
+                    },
+                    {
+                      "op": "heal",
+                      "amount": {
+                        "ref": "history.damageDealtToTargetByThisAction"
+                      },
+                      "target": {
+                        "ref": "self"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "fingerprint": "623c5509ef02faa3",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "d7qj4jjr": {
+          "part": "ability",
+          "name": "Fused Parasite",
+          "rules": [
+            {
+              "events": [
+                "own_turn.start"
+              ],
+              "optional": false,
+              "effect": {
+                "op": "sequence",
+                "steps": [
+                  {
+                    "op": "select",
+                    "binding": "host",
+                    "selector": {
+                      "kind": "unit",
+                      "range": {
+                        "mode": "stance",
+                        "origin": "self"
+                      },
+                      "count": 1,
+                      "excludeSelf": true,
+                      "inPlayOnly": true
+                    }
+                  },
+                  {
+                    "op": "attach",
+                    "target": {
+                      "ref": "targets.host"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "events": [
+                "self.would_be_pushed_or_pulled"
+              ],
+              "optional": false,
+              "condition": {
+                "ref": "self.attachedHost"
+              },
+              "effect": {
+                "op": "reduce_forced_movement",
+                "amount": 1,
+                "minimum": 0
+              }
+            }
+          ],
+          "fingerprint": "1db22a3848c10aba",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "vzljv72b": {
+          "part": "ability",
+          "name": "Focused Parasite",
+          "rules": [
+            {
+              "events": [
+                "own_turn.start"
+              ],
+              "optional": false,
+              "effect": {
+                "op": "sequence",
+                "steps": [
+                  {
+                    "op": "select",
+                    "binding": "host",
+                    "selector": {
+                      "kind": "unit",
+                      "range": {
+                        "mode": "stance",
+                        "origin": "self"
+                      },
+                      "count": 1,
+                      "excludeSelf": true,
+                      "inPlayOnly": true
+                    }
+                  },
+                  {
+                    "op": "attach",
+                    "target": {
+                      "ref": "targets.host"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "events": [
+                "self.would_be_pushed_or_pulled"
+              ],
+              "optional": false,
+              "condition": {
+                "ref": "self.attachedHost"
+              },
+              "effect": {
+                "op": "reduce_forced_movement",
+                "amount": 2,
+                "minimum": 0
+              }
+            }
+          ],
+          "fingerprint": "1f779c1f7e2aace5",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        }
+      },
+      "name": "Parasite"
+    },
+    "form.hb-blademaster-form-1not": {
+      "entries": {
+        "dx7ojwdb": {
+          "part": "action",
+          "name": "Readiness",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "iron",
+                    "amount": 3,
+                    "consume": true
+                  }
+                ],
+                "rating": 3
+              },
+              {
+                "id": "option-2",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "iron",
+                    "amount": 6,
+                    "consume": true
+                  }
+                ],
+                "rating": 6
+              },
+              {
+                "id": "option-3",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "iron",
+                    "amount": 9,
+                    "consume": true
+                  }
+                ],
+                "rating": 9
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              3,
+              6,
+              9
+            ],
+            "effectThresholds": [
+              6,
+              9
+            ],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "gain_tokens",
+                "token": "control",
+                "amount": 1,
+                "target": {
+                  "ref": "self"
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    6
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "gain_tokens",
+                      "token": "control",
+                      "amount": 1,
+                      "target": {
+                        "ref": "self"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    9
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "gain_tokens",
+                      "token": "control",
+                      "amount": 1,
+                      "target": {
+                        "ref": "self"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "fingerprint": "424627ef01789d55",
+          "basedOn": "b96e279f7c9d4b1e7605ac27a971b1e7fa37b67f"
+        },
+        "t70q1l2v": {
+          "part": "ability",
+          "name": "Blademaster Form",
+          "fingerprint": "967a079883b4ce26",
+          "basedOn": "b96e279f7c9d4b1e7605ac27a971b1e7fa37b67f"
+        },
+        "zosnluyk": {
+          "part": "action",
+          "name": "Determination",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "power",
+                    "amount": 3,
+                    "consume": true
+                  }
+                ],
+                "rating": 3
+              },
+              {
+                "id": "option-2",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "power",
+                    "amount": 6,
+                    "consume": true
+                  }
+                ],
+                "rating": 6
+              },
+              {
+                "id": "option-3",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "power",
+                    "amount": 9,
+                    "consume": true
+                  }
+                ],
+                "rating": 9
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              3,
+              6,
+              9
+            ],
+            "effectThresholds": [
+              6,
+              9
+            ],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "move",
+                "distance": 1,
+                "target": {
+                  "ref": "self"
+                },
+                "upTo": false
+              },
+              {
+                "op": "select",
+                "binding": "hitOneA",
+                "selector": {
+                  "kind": "enemy",
+                  "range": {
+                    "mode": "stance",
+                    "origin": "self"
+                  },
+                  "count": 1
+                }
+              },
+              {
+                "op": "damage",
+                "amount": 1,
+                "target": {
+                  "ref": "targets.hitOneA"
+                }
+              },
+              {
+                "op": "select",
+                "binding": "hitOneB",
+                "selector": {
+                  "kind": "enemy",
+                  "range": {
+                    "mode": "stance",
+                    "origin": "self"
+                  },
+                  "count": 1
+                }
+              },
+              {
+                "op": "damage",
+                "amount": 1,
+                "target": {
+                  "ref": "targets.hitOneB"
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    6
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "move",
+                      "distance": 1,
+                      "target": {
+                        "ref": "self"
+                      },
+                      "upTo": false
+                    },
+                    {
+                      "op": "select",
+                      "binding": "hitTwoA",
+                      "selector": {
+                        "kind": "enemy",
+                        "range": {
+                          "mode": "stance",
+                          "origin": "self"
+                        },
+                        "count": 1
+                      }
+                    },
+                    {
+                      "op": "damage",
+                      "amount": 1,
+                      "target": {
+                        "ref": "targets.hitTwoA"
+                      }
+                    },
+                    {
+                      "op": "select",
+                      "binding": "hitTwoB",
+                      "selector": {
+                        "kind": "enemy",
+                        "range": {
+                          "mode": "stance",
+                          "origin": "self"
+                        },
+                        "count": 1
+                      }
+                    },
+                    {
+                      "op": "damage",
+                      "amount": 1,
+                      "target": {
+                        "ref": "targets.hitTwoB"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    9
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "move",
+                      "distance": 1,
+                      "target": {
+                        "ref": "self"
+                      },
+                      "upTo": false
+                    },
+                    {
+                      "op": "select",
+                      "binding": "hitThreeA",
+                      "selector": {
+                        "kind": "enemy",
+                        "range": {
+                          "mode": "stance",
+                          "origin": "self"
+                        },
+                        "count": 1
+                      }
+                    },
+                    {
+                      "op": "damage",
+                      "amount": 1,
+                      "target": {
+                        "ref": "targets.hitThreeA"
+                      }
+                    },
+                    {
+                      "op": "select",
+                      "binding": "hitThreeB",
+                      "selector": {
+                        "kind": "enemy",
+                        "range": {
+                          "mode": "stance",
+                          "origin": "self"
+                        },
+                        "count": 1
+                      }
+                    },
+                    {
+                      "op": "damage",
+                      "amount": 1,
+                      "target": {
+                        "ref": "targets.hitThreeB"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "fingerprint": "269973c751f6ddf1",
+          "basedOn": "b96e279f7c9d4b1e7605ac27a971b1e7fa37b67f"
+        }
+      },
+      "name": "Blademaster Form"
+    },
+    "style.hb-co-existence-style-vd34": {
+      "entries": {
+        "qg2bqp8o": {
+          "part": "action",
+          "name": "Prosper Together",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "dice",
+                "components": [
+                  {
+                    "kind": "pool_number",
+                    "minimum": 1,
+                    "maximum": null,
+                    "count": 1,
+                    "matching": false,
+                    "consume": true
+                  }
+                ],
+                "rating": {
+                  "ref": "payment.poolNumbers.0"
+                }
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              1,
+              5,
+              10
+            ],
+            "effectThresholds": [
+              5,
+              10
+            ],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "conditions": [
+            {
+              "operator": "is_ally",
+              "args": [
+                {
+                  "ref": "self.attachedHost"
+                }
+              ]
+            }
+          ],
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "select",
+                "binding": "target",
+                "selector": {
+                  "kind": "ally",
+                  "range": {
+                    "mode": "none",
+                    "origin": "self"
+                  },
+                  "count": 1,
+                  "attachedHost": true
+                }
+              },
+              {
+                "op": "gain_tokens",
+                "token": "power",
+                "amount": 1,
+                "target": {
+                  "ref": "self"
+                }
+              },
+              {
+                "op": "gain_tokens",
+                "token": "power",
+                "amount": 1,
+                "target": {
+                  "ref": "targets.target"
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    5
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "gain_shield",
+                      "value": 3,
+                      "target": {
+                        "ref": "self"
+                      }
+                    },
+                    {
+                      "op": "gain_shield",
+                      "value": 3,
+                      "target": {
+                        "ref": "targets.target"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    10
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "temporary",
+                      "duration": "after_end_of_target_next_turn",
+                      "effect": {
+                        "op": "modify_rule",
+                        "rule": "action_dice.additional",
+                        "value": [
+                          {
+                            "kind": "die",
+                            "sides": 8
+                          }
+                        ],
+                        "target": {
+                          "ref": "targets.target"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "fingerprint": "0e1dad945d53ee66",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "rn2y2d9x": {
+          "part": "action",
+          "name": "I know your pain",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "burning",
+                    "amount": 1,
+                    "consume": true
+                  }
+                ],
+                "rating": 1
+              },
+              {
+                "id": "option-2",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "burning",
+                    "amount": 2,
+                    "consume": true
+                  }
+                ],
+                "rating": 2
+              },
+              {
+                "id": "option-3",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "burning",
+                    "amount": 3,
+                    "consume": true
+                  }
+                ],
+                "rating": 3
+              },
+              {
+                "id": "option-4",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "fatigue",
+                    "amount": 1,
+                    "consume": true
+                  }
+                ],
+                "rating": 1
+              },
+              {
+                "id": "option-5",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "fatigue",
+                    "amount": 2,
+                    "consume": true
+                  }
+                ],
+                "rating": 2
+              },
+              {
+                "id": "option-6",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "fatigue",
+                    "amount": 3,
+                    "consume": true
+                  }
+                ],
+                "rating": 3
+              },
+              {
+                "id": "option-7",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "weakness",
+                    "amount": 1,
+                    "consume": true
+                  }
+                ],
+                "rating": 1
+              },
+              {
+                "id": "option-8",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "weakness",
+                    "amount": 2,
+                    "consume": true
+                  }
+                ],
+                "rating": 2
+              },
+              {
+                "id": "option-9",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "weakness",
+                    "amount": 3,
+                    "consume": true
+                  }
+                ],
+                "rating": 3
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              1
+            ],
+            "effectThresholds": [],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "limits": [
+            {
+              "maximum": 1,
+              "period": "turn",
+              "metric": "uses"
+            }
+          ],
+          "conditions": [
+            {
+              "operator": "is_ally",
+              "args": [
+                {
+                  "ref": "self.attachedHost"
+                }
+              ]
+            }
+          ],
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "select",
+                "binding": "target",
+                "selector": {
+                  "kind": "ally",
+                  "range": {
+                    "mode": "none",
+                    "origin": "self"
+                  },
+                  "count": 1,
+                  "attachedHost": true
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gt",
+                  "args": [
+                    {
+                      "ref": "payment.tokens.burning"
+                    },
+                    0
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "discard_tokens",
+                      "amount": {
+                        "ref": "payment.tokens.burning"
+                      },
+                      "target": {
+                        "ref": "targets.target"
+                      },
+                      "tokenFilter": "burning"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gt",
+                  "args": [
+                    {
+                      "ref": "payment.tokens.fatigue"
+                    },
+                    0
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "discard_tokens",
+                      "amount": {
+                        "ref": "payment.tokens.fatigue"
+                      },
+                      "target": {
+                        "ref": "targets.target"
+                      },
+                      "tokenFilter": "fatigue"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gt",
+                  "args": [
+                    {
+                      "ref": "payment.tokens.weakness"
+                    },
+                    0
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "discard_tokens",
+                      "amount": {
+                        "ref": "payment.tokens.weakness"
+                      },
+                      "target": {
+                        "ref": "targets.target"
+                      },
+                      "tokenFilter": "weakness"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "fingerprint": "e2f5e155f16f700f",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "y183xl7a": {
+          "part": "ability",
+          "name": "Symbiote Style",
+          "rules": [
+            {
+              "events": [
+                "own_turn.start"
+              ],
+              "optional": true,
+              "condition": {
+                "operator": "is_ally",
+                "args": [
+                  {
+                    "ref": "self.attachedHost"
+                  }
+                ]
+              },
+              "effect": {
+                "op": "choose",
+                "minimum": 1,
+                "maximum": 1,
+                "unique": true,
+                "resolveOrder": "listed",
+                "chooser": {
+                  "ref": "self"
+                },
+                "options": [
+                  {
+                    "id": "option-1",
+                    "effect": {
+                      "op": "repeat",
+                      "minimum": 0,
+                      "maximum": 2,
+                      "effect": {
+                        "op": "sequence",
+                        "steps": [
+                          {
+                            "op": "select_token",
+                            "binding": "loot",
+                            "holder": {
+                              "attachedHost": true
+                            },
+                            "tokenFilter": "non_unique",
+                            "count": 1
+                          },
+                          {
+                            "op": "steal_tokens",
+                            "target": {
+                              "ref": "targets.loot"
+                            },
+                            "recipient": {
+                              "ref": "self"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "id": "option-2",
+                    "effect": {
+                      "op": "sequence",
+                      "steps": [
+                        {
+                          "op": "select",
+                          "binding": "target",
+                          "selector": {
+                            "kind": "unit",
+                            "range": {
+                              "mode": "none",
+                              "origin": "self"
+                            },
+                            "count": 1,
+                            "attachedHost": true
+                          }
+                        },
+                        {
+                          "op": "damage",
+                          "amount": 1,
+                          "target": {
+                            "ref": "targets.target"
+                          }
+                        },
+                        {
+                          "op": "heal",
+                          "amount": {
+                            "ref": "history.damageDealtToTargetByThisAction"
+                          },
+                          "target": {
+                            "ref": "self"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "events": [
+                "continuous"
+              ],
+              "optional": false,
+              "effect": {
+                "op": "modify_rule",
+                "rule": "attachment.follows_ally_teleport",
+                "value": true,
+                "target": {
+                  "ref": "self"
+                }
+              }
+            }
+          ],
+          "fingerprint": "8dcc60c3600c88c5",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        }
+      },
+      "name": "Symbiote"
+    },
+    "style.hb-duel-style-7jpt": {
+      "entries": {
+        "1qqxjcep": {
+          "part": "action",
+          "name": "Exchange Strikes",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "dice",
+                "components": [
+                  {
+                    "kind": "pool_number",
+                    "minimum": 4,
+                    "maximum": null,
+                    "count": 1,
+                    "matching": false,
+                    "consume": true
+                  }
+                ],
+                "rating": {
+                  "ref": "payment.poolNumbers.0"
+                }
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              4,
+              8,
+              12
+            ],
+            "effectThresholds": [
+              8,
+              12
+            ],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "select",
+                "binding": "duel",
+                "selector": {
+                  "kind": "enemy",
+                  "range": {
+                    "mode": "map",
+                    "origin": "self"
+                  },
+                  "count": 1,
+                  "holdsOwnChallenge": true
+                }
+              },
+              {
+                "op": "damage",
+                "amount": 1,
+                "target": {
+                  "ref": "self"
+                },
+                "actor": {
+                  "ref": "targets.duel"
+                }
+              },
+              {
+                "op": "heal",
+                "amount": 1,
+                "target": {
+                  "ref": "self"
+                }
+              },
+              {
+                "op": "damage",
+                "amount": 2,
+                "target": {
+                  "ref": "targets.duel"
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    8
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "damage",
+                      "amount": 2,
+                      "target": {
+                        "ref": "self"
+                      },
+                      "actor": {
+                        "ref": "targets.duel"
+                      }
+                    },
+                    {
+                      "op": "heal",
+                      "amount": 2,
+                      "target": {
+                        "ref": "self"
+                      }
+                    },
+                    {
+                      "op": "damage",
+                      "amount": 3,
+                      "target": {
+                        "ref": "targets.duel"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    12
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "damage",
+                      "amount": 2,
+                      "target": {
+                        "ref": "self"
+                      },
+                      "actor": {
+                        "ref": "targets.duel"
+                      }
+                    },
+                    {
+                      "op": "heal",
+                      "amount": 2,
+                      "target": {
+                        "ref": "self"
+                      }
+                    },
+                    {
+                      "op": "damage",
+                      "amount": 3,
+                      "target": {
+                        "ref": "targets.duel"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "fingerprint": "691105af4ca60615",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "airf45h2": {
+          "part": "action",
+          "name": "Clash!",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "dice",
+                "components": [
+                  {
+                    "kind": "pool_number",
+                    "minimum": 1,
+                    "maximum": null,
+                    "count": 1,
+                    "matching": false,
+                    "consume": true
+                  }
+                ],
+                "rating": {
+                  "ref": "payment.poolNumbers.0"
+                }
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              1,
+              5,
+              10
+            ],
+            "effectThresholds": [
+              5,
+              10
+            ],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "select",
+                "binding": "hated",
+                "selector": {
+                  "kind": "enemy",
+                  "range": {
+                    "mode": "map",
+                    "origin": "self"
+                  },
+                  "count": 1,
+                  "holdsOwnHatred": true
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    10
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "pull",
+                      "distance": 5,
+                      "upTo": true,
+                      "target": {
+                        "ref": "targets.hated"
+                      }
+                    },
+                    {
+                      "op": "pull",
+                      "distance": 5,
+                      "upTo": true,
+                      "target": {
+                        "ref": "self"
+                      },
+                      "origin": {
+                        "ref": "targets.hated"
+                      }
+                    },
+                    {
+                      "op": "damage",
+                      "amount": 1,
+                      "target": {
+                        "ref": "targets.hated"
+                      }
+                    },
+                    {
+                      "op": "damage",
+                      "amount": 1,
+                      "target": {
+                        "ref": "self"
+                      },
+                      "actor": {
+                        "ref": "targets.hated"
+                      }
+                    }
+                  ]
+                },
+                "else": {
+                  "op": "if",
+                  "condition": {
+                    "operator": "gte",
+                    "args": [
+                      {
+                        "ref": "resolution.gateRating"
+                      },
+                      5
+                    ]
+                  },
+                  "then": {
+                    "op": "sequence",
+                    "steps": [
+                      {
+                        "op": "pull",
+                        "distance": 3,
+                        "upTo": true,
+                        "target": {
+                          "ref": "targets.hated"
+                        }
+                      },
+                      {
+                        "op": "pull",
+                        "distance": 3,
+                        "upTo": true,
+                        "target": {
+                          "ref": "self"
+                        },
+                        "origin": {
+                          "ref": "targets.hated"
+                        }
+                      }
+                    ]
+                  },
+                  "else": {
+                    "op": "sequence",
+                    "steps": [
+                      {
+                        "op": "pull",
+                        "distance": 1,
+                        "upTo": true,
+                        "target": {
+                          "ref": "targets.hated"
+                        }
+                      },
+                      {
+                        "op": "pull",
+                        "distance": 1,
+                        "upTo": true,
+                        "target": {
+                          "ref": "self"
+                        },
+                        "origin": {
+                          "ref": "targets.hated"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "fingerprint": "ce89314ee3e50874",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "dxg0mdqf": {
+          "part": "action",
+          "name": "Anticipate Retaliation",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "dice",
+                "components": [
+                  {
+                    "kind": "pool_number",
+                    "minimum": 2,
+                    "maximum": null,
+                    "count": 1,
+                    "matching": false,
+                    "consume": true
+                  }
+                ],
+                "rating": {
+                  "ref": "payment.poolNumbers.0"
+                }
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              2,
+              6,
+              10
+            ],
+            "effectThresholds": [
+              6,
+              10
+            ],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "heal",
+                "amount": {
+                  "ref": "context.healValue"
+                },
+                "target": {
+                  "ref": "self"
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "ref": "self.damagedByHatredHolderThisTurn"
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "gain_tokens",
+                      "token": "iron",
+                      "amount": 1,
+                      "target": {
+                        "ref": "self"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    6
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "grant_armor",
+                      "target": {
+                        "ref": "self"
+                      },
+                      "temporary": true
+                    },
+                    {
+                      "op": "heal",
+                      "amount": 1,
+                      "target": {
+                        "ref": "self"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    10
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "select",
+                      "binding": "duel",
+                      "selector": {
+                        "kind": "enemy",
+                        "range": {
+                          "mode": "map",
+                          "origin": "self"
+                        },
+                        "count": 1,
+                        "holdsOwnChallenge": true
+                      }
+                    },
+                    {
+                      "op": "gain_tokens",
+                      "token": "weakness",
+                      "amount": 3,
+                      "target": {
+                        "ref": "targets.duel"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "fingerprint": "da18d7b256b1311c",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "fibvmilr": {
+          "part": "ability",
+          "name": "Duel Style",
+          "rules": [
+            {
+              "events": [
+                "own_turn.start"
+              ],
+              "optional": false,
+              "effect": {
+                "op": "if",
+                "condition": {
+                  "ref": "self.hatredHolder"
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "challenge",
+                      "target": {
+                        "ref": "self.hatredHolder"
+                      },
+                      "challenger": {
+                        "ref": "self"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "events": [
+                "self.damage_taken"
+              ],
+              "optional": false,
+              "condition": {
+                "operator": "and",
+                "args": [
+                  {
+                    "ref": "event.attacker.holdsOwnChallenge"
+                  },
+                  {
+                    "operator": "within_stance_range",
+                    "args": [
+                      {
+                        "ref": "event.attacker"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "effect": {
+                "op": "damage",
+                "amount": 2,
+                "target": {
+                  "ref": "event.attacker"
+                }
+              },
+              "limit": {
+                "maximum": 1,
+                "period": "turn",
+                "metric": "activations"
+              }
+            },
+            {
+              "events": [
+                "continuous"
+              ],
+              "optional": false,
+              "effect": {
+                "op": "modify_rule",
+                "rule": "movement.tethered_to_own_challenge_holder",
+                "value": true,
+                "target": {
+                  "ref": "self"
+                }
+              }
+            }
+          ],
+          "fingerprint": "858fb2469670ae04",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        }
+      },
+      "name": "Duel Style"
+    },
+    "style.hb-malignant-style-bf3v": {
+      "entries": {
+        "07dcukbr": {
+          "part": "action",
+          "name": "Sap Life",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "dice",
+                "components": [
+                  {
+                    "kind": "pool_number",
+                    "minimum": 5,
+                    "maximum": null,
+                    "count": 1,
+                    "matching": false,
+                    "consume": true
+                  }
+                ],
+                "rating": {
+                  "ref": "payment.poolNumbers.0"
+                }
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              5,
+              9
+            ],
+            "effectThresholds": [
+              9
+            ],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "conditions": [
+            {
+              "ref": "self.attachedHost"
+            }
+          ],
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "select",
+                "binding": "target",
+                "selector": {
+                  "kind": "unit",
+                  "range": {
+                    "mode": "none",
+                    "origin": "self"
+                  },
+                  "count": 1,
+                  "attachedHost": true
+                }
+              },
+              {
+                "op": "damage",
+                "amount": {
+                  "operator": "if",
+                  "args": [
+                    {
+                      "operator": "gte",
+                      "args": [
+                        {
+                          "ref": "resolution.gateRating"
+                        },
+                        9
+                      ]
+                    },
+                    3,
+                    2
+                  ]
+                },
+                "target": {
+                  "ref": "targets.target"
+                }
+              },
+              {
+                "op": "heal",
+                "amount": {
+                  "ref": "history.damageDealtToTargetByThisAction"
+                },
+                "target": {
+                  "ref": "self"
+                }
+              },
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    9
+                  ]
+                },
+                "then": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "gain_tokens",
+                      "token": "weakness",
+                      "amount": 1,
+                      "target": {
+                        "ref": "targets.target"
+                      }
+                    },
+                    {
+                      "op": "gain_tokens",
+                      "token": "fatigue",
+                      "amount": 1,
+                      "target": {
+                        "ref": "targets.target"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "fingerprint": "23e7e0d5eb44335f",
+          "basedOn": "b96e279f7c9d4b1e7605ac27a971b1e7fa37b67f"
+        },
+        "gkqhm3ln": {
+          "part": "ability",
+          "name": "Malignant Style",
+          "rules": [
+            {
+              "events": [
+                "continuous"
+              ],
+              "optional": false,
+              "effect": {
+                "op": "modify_rule",
+                "rule": "attachment.steals_half_host_healing",
+                "value": true,
+                "target": {
+                  "ref": "self"
+                }
+              }
+            }
+          ],
+          "fingerprint": "37c5f7fcdc90012a",
+          "basedOn": "b96e279f7c9d4b1e7605ac27a971b1e7fa37b67f"
+        },
+        "ih3sni1x": {
+          "part": "action",
+          "name": "Overtake Body",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "dice",
+                "components": [
+                  {
+                    "kind": "pool_number",
+                    "minimum": 3,
+                    "maximum": null,
+                    "count": 1,
+                    "matching": false,
+                    "consume": true
+                  }
+                ],
+                "rating": {
+                  "ref": "payment.poolNumbers.0"
+                }
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              3
+            ],
+            "effectThresholds": [],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "conditions": [
+            {
+              "ref": "self.attachedHost"
+            }
+          ],
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "select",
+                "binding": "target",
+                "selector": {
+                  "kind": "unit",
+                  "range": {
+                    "mode": "none",
+                    "origin": "self"
+                  },
+                  "count": 1,
+                  "attachedHost": true
+                }
+              },
+              {
+                "op": "move",
+                "distance": 2,
+                "upTo": true,
+                "target": {
+                  "ref": "targets.target"
+                },
+                "chooser": {
+                  "ref": "self"
+                }
+              },
+              {
+                "op": "repeat",
+                "minimum": 0,
+                "maximum": 2,
+                "effect": {
+                  "op": "if",
+                  "condition": {
+                    "operator": "gte",
+                    "args": [
+                      {
+                        "ref": "targets.target.tokens.speed"
+                      },
+                      1
+                    ]
+                  },
+                  "then": {
+                    "op": "sequence",
+                    "steps": [
+                      {
+                        "op": "discard_tokens",
+                        "amount": 1,
+                        "target": {
+                          "ref": "targets.target"
+                        },
+                        "tokenFilter": "speed"
+                      },
+                      {
+                        "op": "move",
+                        "distance": 1,
+                        "upTo": false,
+                        "target": {
+                          "ref": "targets.target"
+                        },
+                        "chooser": {
+                          "ref": "self"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "fingerprint": "a76dc56cff075a16",
+          "basedOn": "b96e279f7c9d4b1e7605ac27a971b1e7fa37b67f"
+        }
+      },
+      "name": "Malignant Style"
+    },
+    "style.hb-shifting-style-5ne3": {
+      "entries": {
+        "3g3d4xha": {
+          "part": "action",
+          "name": "Giveaway",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "dice",
+                "components": [
+                  {
+                    "kind": "pool_number",
+                    "minimum": 3,
+                    "maximum": null,
+                    "count": 1,
+                    "matching": false,
+                    "consume": true
+                  }
+                ],
+                "rating": {
+                  "ref": "payment.poolNumbers.0"
+                }
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              3,
+              6,
+              9
+            ],
+            "effectThresholds": [
+              6,
+              9
+            ],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "conditions": [
+            {
+              "ref": "self.attachedHost"
+            }
+          ],
+          "effect": {
+            "op": "repeat",
+            "minimum": 0,
+            "maximum": {
+              "operator": "if",
+              "args": [
+                {
+                  "operator": "gte",
+                  "args": [
+                    {
+                      "ref": "resolution.gateRating"
+                    },
+                    9
+                  ]
+                },
+                6,
+                {
+                  "operator": "if",
+                  "args": [
+                    {
+                      "operator": "gte",
+                      "args": [
+                        {
+                          "ref": "resolution.gateRating"
+                        },
+                        6
+                      ]
+                    },
+                    4,
+                    2
+                  ]
+                }
+              ]
+            },
+            "effect": {
+              "op": "sequence",
+              "steps": [
+                {
+                  "op": "select_token",
+                  "binding": "gift",
+                  "holder": {
+                    "ref": "self"
+                  },
+                  "count": 1
+                },
+                {
+                  "op": "steal_tokens",
+                  "target": {
+                    "ref": "targets.gift"
+                  },
+                  "recipient": {
+                    "ref": "self.attachedHost"
+                  }
+                }
+              ]
+            }
+          },
+          "fingerprint": "ad4a3593314d3725",
+          "basedOn": "b96e279f7c9d4b1e7605ac27a971b1e7fa37b67f"
+        },
+        "8d2r6bzo": {
+          "part": "action",
+          "name": "Dynamic Attachment",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "token",
+                "components": [
+                  {
+                    "kind": "token",
+                    "token": "speed",
+                    "amount": 3,
+                    "consume": true
+                  }
+                ],
+                "rating": 3
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [],
+            "effectThresholds": [],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "limits": [
+            {
+              "maximum": 1,
+              "period": "turn",
+              "metric": "uses"
+            }
+          ],
+          "conditions": [
+            {
+              "operator": "not",
+              "args": [
+                {
+                  "ref": "context.isOwnTurn"
+                }
+              ]
+            }
+          ],
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "select",
+                "binding": "host",
+                "selector": {
+                  "kind": "unit",
+                  "range": {
+                    "mode": "stance",
+                    "origin": "self"
+                  },
+                  "count": 1,
+                  "excludeSelf": true,
+                  "inPlayOnly": true
+                }
+              },
+              {
+                "op": "attach",
+                "target": {
+                  "ref": "targets.host"
+                }
+              }
+            ]
+          },
+          "fingerprint": "91408289e7c0441b",
+          "basedOn": "b96e279f7c9d4b1e7605ac27a971b1e7fa37b67f"
+        },
+        "rnmat6fi": {
+          "part": "ability",
+          "name": "Shifting Style",
+          "rules": [
+            {
+              "events": [
+                "self.attached"
+              ],
+              "optional": false,
+              "condition": {
+                "ref": "event.firstThisRound"
+              },
+              "effect": {
+                "op": "choose",
+                "minimum": 1,
+                "maximum": 1,
+                "unique": true,
+                "resolveOrder": "listed",
+                "chooser": {
+                  "ref": "self"
+                },
+                "options": [
+                  {
+                    "id": "option-1",
+                    "effect": {
+                      "op": "repeat",
+                      "minimum": 0,
+                      "maximum": 2,
+                      "effect": {
+                        "op": "sequence",
+                        "steps": [
+                          {
+                            "op": "select_token",
+                            "binding": "loot",
+                            "holder": {
+                              "attachedHost": true
+                            },
+                            "tokenFilter": "non_unique",
+                            "count": 1
+                          },
+                          {
+                            "op": "steal_tokens",
+                            "target": {
+                              "ref": "targets.loot"
+                            },
+                            "recipient": {
+                              "ref": "self"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "id": "option-2",
+                    "effect": {
+                      "op": "sequence",
+                      "steps": [
+                        {
+                          "op": "select",
+                          "binding": "target",
+                          "selector": {
+                            "kind": "unit",
+                            "range": {
+                              "mode": "none",
+                              "origin": "self"
+                            },
+                            "count": 1,
+                            "attachedHost": true
+                          }
+                        },
+                        {
+                          "op": "damage",
+                          "amount": 1,
+                          "target": {
+                            "ref": "targets.target"
+                          }
+                        },
+                        {
+                          "op": "heal",
+                          "amount": {
+                            "ref": "history.damageDealtToTargetByThisAction"
+                          },
+                          "target": {
+                            "ref": "self"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "fingerprint": "6fd52d76d2ad1f7c",
+          "basedOn": "b96e279f7c9d4b1e7605ac27a971b1e7fa37b67f"
+        }
+      },
+      "name": "Shifting Style"
+    },
+    "style.hb-swarmkeeper-style-4k19": {
+      "entries": {
+        "4amxxk5r": {
+          "part": "ability",
+          "name": "Swarmkeeper Style",
+          "rules": [
+            {
+              "events": [
+                "own_turn.start"
+              ],
+              "optional": false,
+              "effect": {
+                "op": "place_obstacle",
+                "obstacle": "copy",
+                "count": 2,
+                "target": {
+                  "kind": "space",
+                  "range": {
+                    "mode": "stance",
+                    "origin": "self"
+                  },
+                  "count": 2
+                }
+              }
+            },
+            {
+              "events": [
+                "self.attached"
+              ],
+              "optional": true,
+              "effect": {
+                "op": "for_each",
+                "selector": {
+                  "kind": "own_copy",
+                  "range": {
+                    "mode": "none",
+                    "origin": "self"
+                  },
+                  "count": "all"
+                },
+                "binding": "copy",
+                "effect": {
+                  "op": "optional",
+                  "chooser": {
+                    "ref": "self"
+                  },
+                  "effect": {
+                    "op": "sequence",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "binding": "prey",
+                        "selector": {
+                          "kind": "unit",
+                          "range": {
+                            "mode": "stance",
+                            "origin": "bindings.copy"
+                          },
+                          "count": 1,
+                          "excludeSelf": true,
+                          "inPlayOnly": true,
+                          "withoutAttached": true
+                        }
+                      },
+                      {
+                        "op": "attach",
+                        "attacher": {
+                          "ref": "bindings.copy"
+                        },
+                        "target": {
+                          "ref": "targets.prey"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "fingerprint": "61a6bc640b9da32e",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "50mkp8nr": {
+          "part": "action",
+          "name": "Control the Swarm",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "dice",
+                "components": [
+                  {
+                    "kind": "pool_number",
+                    "minimum": 4,
+                    "maximum": null,
+                    "count": 1,
+                    "matching": false,
+                    "consume": true
+                  }
+                ],
+                "rating": {
+                  "ref": "payment.poolNumbers.0"
+                }
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              4,
+              8
+            ],
+            "effectThresholds": [
+              8
+            ],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "if",
+                "condition": {
+                  "operator": "not",
+                  "args": [
+                    {
+                      "operator": "gte",
+                      "args": [
+                        {
+                          "ref": "resolution.gateRating"
+                        },
+                        8
+                      ]
+                    }
+                  ]
+                },
+                "then": {
+                  "op": "choose",
+                  "minimum": 1,
+                  "maximum": 1,
+                  "unique": true,
+                  "resolveOrder": "listed",
+                  "chooser": {
+                    "ref": "self"
+                  },
+                  "options": [
+                    {
+                      "id": "option-1",
+                      "effect": {
+                        "op": "set_variable",
+                        "name": "swarmPush",
+                        "value": false
+                      }
+                    },
+                    {
+                      "id": "option-2",
+                      "effect": {
+                        "op": "set_variable",
+                        "name": "swarmPush",
+                        "value": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "for_each",
+                "selector": {
+                  "kind": "unit",
+                  "range": {
+                    "mode": "none",
+                    "origin": "self"
+                  },
+                  "count": "all",
+                  "withOwnCopyAttached": true
+                },
+                "binding": "each",
+                "effect": {
+                  "op": "if",
+                  "condition": {
+                    "operator": "gte",
+                    "args": [
+                      {
+                        "ref": "resolution.gateRating"
+                      },
+                      8
+                    ]
+                  },
+                  "then": {
+                    "op": "choose",
+                    "minimum": 1,
+                    "maximum": 1,
+                    "unique": true,
+                    "resolveOrder": "listed",
+                    "chooser": {
+                      "ref": "self"
+                    },
+                    "options": [
+                      {
+                        "id": "option-1",
+                        "effect": {
+                          "op": "pull",
+                          "distance": 3,
+                          "target": {
+                            "ref": "bindings.each"
+                          }
+                        }
+                      },
+                      {
+                        "id": "option-2",
+                        "effect": {
+                          "op": "push",
+                          "distance": 3,
+                          "target": {
+                            "ref": "bindings.each"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "else": {
+                    "op": "if",
+                    "condition": {
+                      "ref": "variables.swarmPush"
+                    },
+                    "then": {
+                      "op": "push",
+                      "distance": 3,
+                      "target": {
+                        "ref": "bindings.each"
+                      }
+                    },
+                    "else": {
+                      "op": "pull",
+                      "distance": 3,
+                      "target": {
+                        "ref": "bindings.each"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "fingerprint": "464fcd3e965ed228",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        },
+        "yying4xp": {
+          "part": "action",
+          "name": "Hazardous Plains",
+          "cost": {
+            "selection": "exactly_one",
+            "options": [
+              {
+                "id": "option-1",
+                "category": "dice",
+                "components": [
+                  {
+                    "kind": "pool_number",
+                    "minimum": 5,
+                    "maximum": null,
+                    "count": 1,
+                    "matching": false,
+                    "consume": true
+                  }
+                ],
+                "rating": {
+                  "ref": "payment.poolNumbers.0"
+                }
+              }
+            ],
+            "additionalOptions": []
+          },
+          "gates": {
+            "headerThresholds": [
+              5,
+              9
+            ],
+            "effectThresholds": [
+              9
+            ],
+            "mayStopAtEarlierGate": true,
+            "modificationsApplyBeforeExecution": true
+          },
+          "effect": {
+            "op": "for_each",
+            "selector": {
+              "kind": "unit",
+              "range": {
+                "mode": "none",
+                "origin": "self"
+              },
+              "count": "all",
+              "withOwnCopyAttached": true
+            },
+            "binding": "each",
+            "effect": {
+              "op": "if",
+              "condition": {
+                "operator": "gte",
+                "args": [
+                  {
+                    "ref": "resolution.gateRating"
+                  },
+                  9
+                ]
+              },
+              "then": {
+                "op": "place_obstacle",
+                "obstacle": "pit",
+                "count": 1,
+                "target": {
+                  "kind": "space",
+                  "range": {
+                    "mode": "adjacent_to_binding",
+                    "origin": "self"
+                  },
+                  "originBinding": "each",
+                  "count": 1
+                }
+              },
+              "else": {
+                "op": "place_obstacle",
+                "obstacle": "trap",
+                "count": 1,
+                "target": {
+                  "kind": "space",
+                  "range": {
+                    "mode": "adjacent_to_binding",
+                    "origin": "self"
+                  },
+                  "originBinding": "each",
+                  "count": 1
+                }
+              }
+            }
+          },
+          "fingerprint": "d99c0921416ca89b",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        }
+      },
+      "name": "Swarmkeeper Style"
+    },
+    "super-move.hb-common-hearth-rnyb": {
+      "entries": {
+        "wif8xz0q": {
+          "part": "action",
+          "name": "Common Hearth",
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "select",
+                "binding": "host",
+                "selector": {
+                  "kind": "unit",
+                  "range": {
+                    "mode": "stance",
+                    "origin": "self"
+                  },
+                  "count": 1,
+                  "excludeSelf": true,
+                  "inPlayOnly": true
+                }
+              },
+              {
+                "op": "attach",
+                "target": {
+                  "ref": "targets.host"
+                }
+              },
+              {
+                "op": "heal",
+                "amount": {
+                  "ref": "context.healValue"
+                },
+                "target": {
+                  "ref": "self"
+                }
+              },
+              {
+                "op": "temporary",
+                "duration": "after_end_of_target_next_turn",
+                "effect": {
+                  "op": "sequence",
+                  "steps": [
+                    {
+                      "op": "modify_rule",
+                      "rule": "attachment.unbreakable",
+                      "value": true,
+                      "target": {
+                        "ref": "self"
+                      }
+                    },
+                    {
+                      "op": "modify_rule",
+                      "rule": "attachment.redirect_half_host_damage",
+                      "value": true,
+                      "target": {
+                        "ref": "self"
+                      }
+                    },
+                    {
+                      "op": "modify_rule",
+                      "rule": "attachment.steals_half_host_healing",
+                      "value": true,
+                      "target": {
+                        "ref": "self"
+                      }
+                    },
+                    {
+                      "op": "modify_rule",
+                      "rule": "attachment.steals_half_host_tokens",
+                      "value": true,
+                      "target": {
+                        "ref": "self"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "fingerprint": "81ce513df5d78e4b",
+          "basedOn": "164dedaef2df649cc141b099d897660874fa0fba"
+        }
+      },
+      "name": "Common Hearth"
+    },
+    "super-move.hb-we-do-not-belong-here-v6m1": {
+      "entries": {
+        "6ubw198y": {
+          "part": "action",
+          "name": "We Do Not Belong Here",
+          "conditions": [
+            {
+              "operator": "gt",
+              "args": [
+                {
+                  "ref": "context.round"
+                },
+                1
+              ]
+            },
+            {
+              "ref": "context.superMovesAllowed"
+            },
+            {
+              "operator": "lt",
+              "args": [
+                {
+                  "ref": "self.superMovesUsedThisFight"
+                },
+                1
+              ]
+            },
+            {
+              "operator": "lt",
+              "args": [
+                {
+                  "ref": "side.superMovesUsedThisRound"
+                },
+                {
+                  "ref": "context.superMoveLimitPerSide"
+                }
+              ]
+            },
+            {
+              "ref": "self.attachedHost"
+            }
+          ],
+          "effect": {
+            "op": "sequence",
+            "steps": [
+              {
+                "op": "select",
+                "binding": "target",
+                "selector": {
+                  "kind": "unit",
+                  "range": {
+                    "mode": "none",
+                    "origin": "self"
+                  },
+                  "count": 1,
+                  "attachedHost": true
+                }
+              },
+              {
+                "op": "temporary",
+                "duration": "end_of_current_turn",
+                "effect": {
+                  "op": "modify_rule",
+                  "rule": "attachment.unbreakable",
+                  "value": true,
+                  "target": {
+                    "ref": "self"
+                  }
+                }
+              },
+              {
+                "op": "teleport_to",
+                "target": {
+                  "ref": "targets.target"
+                },
+                "destination": {
+                  "kind": "space",
+                  "range": {
+                    "mode": "map",
+                    "origin": "self"
+                  },
+                  "count": 1,
+                  "empty": true
+                }
+              },
+              {
+                "op": "repeat",
+                "minimum": 0,
+                "maximum": 3,
+                "effect": {
+                  "op": "perform_action",
+                  "selector": {
+                    "kind": "action"
+                  },
+                  "rating": 4,
+                  "actor": {
+                    "ref": "targets.target"
+                  },
+                  "payCost": false,
+                  "resultingActionType": "free"
+                }
+              }
+            ]
+          },
+          "fingerprint": "b2582154591598b6",
+          "basedOn": "864cac27da5186120ce2852a8e1c86c9ca9d9249"
+        }
+      },
+      "name": "We Do Not Belong Here"
+    }
+  }
 }

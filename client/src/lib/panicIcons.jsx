@@ -23,6 +23,7 @@ import {
   GiCrossedSwords,
   GiBreastplate,
   GiShield,
+  GiAngryEyes,
 } from 'react-icons/gi';
 
 export const TOKEN_ICONS = {
@@ -41,6 +42,7 @@ export const TOKEN_ICONS = {
   poltergeist: GiGhost,
   training: GiPunchingBag,
   rapid_strike: GiLightningSlashes,
+  hatred: GiAngryEyes,
   armor: GiBreastplate,
   shield: GiShield,
   temp_armor: GiShoulderArmor,

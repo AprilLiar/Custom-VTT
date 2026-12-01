@@ -53,6 +53,18 @@ function boardFor(env, m, f) {
   }
   const owner = f?.isCopy ? env?.world?.fighters().find((x) => x.id === f.ownerId) : f;
   const mods = modsOn(env, owner);
+  // **Duel Style (homebrew): the leash.** Whoever holds a Duellist's Challenge,
+  // and the Duellist, can't move or teleport farther apart by their own
+  // movement (a Push or Pull still can).
+  if (f && !f.isCopy && f.square && env?.world) {
+    const all = env.world.fighters();
+    const tethers = [];
+    const leashed = (d) => hasMod(modsOn(env, d), 'movement.tethered_to_own_challenge_holder', (v) => v !== false);
+    if (leashed(f)) for (const h of all) if (h.challengeId === f.id && h.square && h.id !== f.id) tethers.push({ at: h.square, max: gridDistance(f.square, h.square) });
+    const duelist = f.challengeId != null ? all.find((x) => x.id === f.challengeId) : null;
+    if (duelist?.square && leashed(duelist)) tethers.push({ at: duelist.square, max: gridDistance(f.square, duelist.square) });
+    if (tethers.length) b.tethers = tethers;
+  }
   if (!mods.length) return b;
   const wallsAs = valueOf(mods, 'walls.treat_as', null);
   if (wallsAs === 'empty' || wallsAs === 'rubble') b.walls = wallsAs;
@@ -169,7 +181,7 @@ export function createMoves({ ask, emitEvent, postCard }) {
   }
 
   // **Action Movement** ("move X" / "up to X"): the mover picks the square.
-  async function actionMove(env, m, f, { distance, upTo = false, allowNone = false, byEnemy = false }) {
+  async function actionMove(env, m, f, { distance, upTo = false, allowNone = false, byEnemy = false, chooser = null }) {
     if (!f.square) return null;
     // Caged Style: an adjacent enemy's Action Movement is reduced to zero.
     if (noSpeed(modsOn(env, f))) {
@@ -185,7 +197,7 @@ export function createMoves({ ask, emitEvent, postCard }) {
       await flush('Movement', f);
       return null;
     }
-    const pick = await pickSquare(env, f, m.mode, b, dests, { title: named(env, `Move ${upTo ? 'up to ' : ''}${d}`), text: `${f.name}: pick where to move.`, allowNone: upTo || allowNone });
+    const pick = await pickSquare(env, chooser ?? f, m.mode, b, dests, { title: named(env, `Move ${upTo ? 'up to ' : ''}${d}`), text: `${chooser ? `${chooser.name} moves ${f.name}` : `${f.name}`}: pick where to move.`, allowNone: upTo || allowNone });
     if (!pick) return null;
     await spendFatigue(env, f, { byEnemy });
     await walk(env, m, f, pick.path);

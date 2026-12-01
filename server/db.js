@@ -1497,6 +1497,9 @@ export async function initDb() {
   // before Round 1; their first turn uses it. `fights.declaring`: who still
   // has to declare (JSON ids, in order); `combatants.declared_stance`.
   await ensureColumn('combatants', 'declared_stance', 'TEXT');
+  // **Attached (homebrew: the Parasite):** the combatant this one is Attached
+  // to — sharing their space, following their moves (server/triggers.js attach).
+  await ensureColumn('combatants', 'attached_to', 'INTEGER');
   ddl('DROP TRIGGER IF EXISTS stooges_share');
   ddl(`CREATE TRIGGER stooges_share AFTER UPDATE OF tokens, challenge_id, hp_max, hp_current, hp_bars, hp_broken, dizzy, bled_round, active_stance_key, level, fighter_kind, stance_lost, declared_stance ON combatants
     WHEN NEW.stooge_unit IS NOT NULL
@@ -1634,6 +1637,8 @@ export async function initDb() {
   await ensureColumn('map_tiles', 'owner_id', 'INTEGER');
   // Who placed it (batch 5): the character whose controller may move it; NULL: the GM.
   await ensureColumn('map_tiles', 'placed_by', 'INTEGER');
+  // A Copy Attached to a character (homebrew: Swarmkeeper Style).
+  await ensureColumn('map_tiles', 'attached_to', 'INTEGER');
   // An open reaction window (full automation phase F): JSON or NULL.
   await ensureColumn('fights', 'reaction_window', 'TEXT');
   // Combat Start (1e patch review): who still has to declare a Stance (JSON ids), or NULL.
