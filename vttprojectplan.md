@@ -2,6 +2,8 @@
 
 **This document describes the project as it is now.** It is the single source of truth for what the app does and why, and it is kept current in the same commit as every change (see Working rules). Earlier versions, which kept a running history of every phase, measurement and playtest, are in git history; the last of them is commit `031f550`.
 
+
+**The rulebook:** `docs/rulebook/Panic_at_the_Dojo_2e_-_PATCHD_UP_Beta.pdf` (2e, PATCHD UP Beta) — the source every `[p.N]` reference in this plan points to. Extract text with `pdftotext -layout` when checking a rule.
 ## Overview
 A small, self-hosted virtual tabletop for one group (a GM and their players), used remotely from several devices at once. There is no login: one shared link, and a role picked on each visit. The look is a fighting game's (red and black, cut corners).
 
