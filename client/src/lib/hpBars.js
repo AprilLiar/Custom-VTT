@@ -13,7 +13,7 @@
 //   - damage never carries from one bar into the next;
 //   - when the current bar hits 0 and another bar is left, it breaks: the
 //     next (full) bar moves up and the fighter is Dizzy;
-//   - on the last bar HP stops at 0 — Taken Out — and any healing revives;
+//   - on the last bar HP stops at 0 — Taken Out, and Dizzy — and any healing revives;
 //   - healing never goes above Max, and never repairs a broken bar;
 //   - the golden + adds a full bar to the back of the stack.
 
@@ -44,6 +44,9 @@ function land(s, value) {
   if (value <= 0 && barsLeft(s) > 1) {
     return { state: { ...s, broken: s.broken + 1, current: s.max, dizzy: true }, broke: true };
   }
+  // The last bar reaching 0 is Taken Out — and Dizzy too (book p.62: "You
+  // still become Dizzy even if you were Taken Out").
+  if (value <= 0 && s.current > 0) return { state: { ...s, current: 0, dizzy: true }, broke: false };
   return { state: { ...s, current: Math.min(s.max, Math.max(0, value)) }, broke: false };
 }
 

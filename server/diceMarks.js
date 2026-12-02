@@ -276,6 +276,8 @@ export function registerDiceMarkHandlers({ on: onRaw, socket, io, triggers = nul
     if (ts) {
       // Taken Out: only Actions usable while Taken Out (the Mentor's).
       if (atZero(shapeFightState(ts.me).hp) && !action.usableWhileTakenOut) return refuse(row.roll_id, 'Taken Out: no Actions');
+      // Dizzy (book p.62): no Actions at all until the end of the turn.
+      if (ts.me?.dizzy) return refuse(row.roll_id, 'Dizzy: no Actions until the end of the turn');
       if (ts.fight.movement_phase && !data.reaction) return refuse(row.roll_id, 'wait until everyone has finished moving');
       const pending = data.placements.filter((p) => p.actionId === action.id && !p.committed).length;
       const ok = actionUsable(action, ts.ctx, ts.usage, actingOn(row).combatantId, pending);

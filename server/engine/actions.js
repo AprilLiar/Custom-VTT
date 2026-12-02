@@ -550,6 +550,8 @@ export function createActionRunner(kit) {
   // Gunslinger Action, the Elder's, the Teacher's: without paying its cost,
   // with `rating` for its Gates and X, in the rule's own env.
   async function performFree(env, fightRow, actor, actionId, rating) {
+    // Dizzy (book p.62): not even an Action an Ability hands out for free.
+    if (actor?.dizzy) return { ok: false, error: `${actor.name ?? 'they'} ${actor.name ? 'is' : 'are'} Dizzy`, lines: [], manual: [] };
     return perform(fightRow, { combatant_id: actor.id, character_id: actor.characterId, data: '{}' }, { results: [{ result: rating }], extra: [] }, { kind: 'die', die: 0, actionId, stop: null, free: true }, env);
   }
 
@@ -641,6 +643,24 @@ export function createActionRunner(kit) {
         await saveQ(rollId, data);
         const left = (data.placements ?? []).filter((x) => !x.committed).length;
         await postCard('reminder', { title: 'Interrupted', text: `${who || 'The turn'} is interrupted: ${left} queued Action${left === 1 ? '' : 's'} wait${left === 1 ? 's' : ''} until the Interrupt is over.`, fighters: who ? [{ name: who }] : [], automatic: 'action', notice: true });
+        await emitStageUpdated();
+        return finish();
+      }
+      // **Dizzy: no Actions (book p.62, "Seeing Stars").** A bar broken mid-turn
+      // (an enemy's Reactive Action, an Interrupt, a Trap…) makes them Dizzy
+      // until the end of the turn: whatever is still queued never happens.
+      if ((await one('SELECT dizzy FROM combatants WHERE id = ?', [actingOn(row).combatantId]))?.dizzy) {
+        const left = (data.placements ?? []).filter((x) => !x.committed);
+        data.placements = (data.placements ?? []).filter((x) => x.committed);
+        data.committing = false;
+        await saveQ(rollId, data);
+        await postCard('reminder', {
+          title: 'Dizzy',
+          text: `${who || 'They'} ${who ? 'is' : 'are'} Dizzy until the end of the turn and can't perform Actions${left.length ? ` — ${left.length} queued Action${left.length === 1 ? '' : 's'} won't happen` : ''}.`,
+          fighters: who ? [{ name: who }] : [],
+          automatic: 'action',
+          notice: true,
+        });
         await emitStageUpdated();
         return finish();
       }

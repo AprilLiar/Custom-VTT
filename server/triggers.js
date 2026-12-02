@@ -1572,7 +1572,8 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
         const owner = f?.isCopy ? byId(f.ownerId) : f;
         if (!owner?.derived) return [];
         const t = turnActions(owner.derived, owner.stance, idx);
-        const personal = t.personal.flatMap((g) => g.ids);
+        // No Stance (Dizzy, book p.62): no Unique Actions.
+        const personal = owner.stanceLost ? [] : t.personal.flatMap((g) => g.ids);
         const ids = unique ? personal : [...t.basic, ...personal];
         return [...new Set(ids)].map((id) => idx.get(id)).filter((a) => a && (!gunslinger || (a.tags ?? []).includes('gunslinger')) && (!dice || hasDiceCost(a)));
       },
@@ -2854,6 +2855,8 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
       if (f.id === activeId || except.includes(f.id) || !f.derived) continue;
       if (active0?.stoogeUnit != null && f.stoogeUnit === active0.stoogeUnit) continue;
       const out = !f.square || atZero(f.hp);
+      // Dizzy (book p.62): no Actions, Reactive ones included, until the turn ends.
+      if (f.dizzy) continue;
       const t = turnActions(f.derived, f.stance, idx);
       // No Stance (Dizzy, 1e patch review): no Unique Actions — Basic only.
       const ids = [...t.basic, ...(f.stanceLost ? [] : t.personal.flatMap((g) => g.ids))].filter((id) => !out || idx.get(id)?.usableWhileTakenOut);
