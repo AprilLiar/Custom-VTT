@@ -1,5 +1,6 @@
 import { cropOf } from '../lib/imageCrop.js';
 import CroppedImage from './CroppedImage.jsx';
+import { initialOf } from '../lib/initial.js';
 
 // Small uploaded-art thumbnail for Moves and Tells, with an initial-letter
 // placeholder until the commissioned images are uploaded.
@@ -22,7 +23,7 @@ export default function Thumb({ record, name, size = 'h-6 w-6', cut = 'panel-cut
     <span
       className={`${size} ${cut} flex shrink-0 items-center justify-center bg-zinc-700/60 text-[0.6rem] font-bold uppercase text-zinc-400`}
     >
-      {(name ?? '?').slice(0, 1)}
+      {initialOf(name)}
     </span>
   );
 }

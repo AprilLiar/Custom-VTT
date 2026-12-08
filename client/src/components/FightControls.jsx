@@ -14,6 +14,7 @@ import { useDiceMarks } from '../lib/diceMarks.js';
 import { ActionCard } from './actions/ActionCards.jsx';
 import { livePool } from '../lib/patd/diceBoard.js';
 import { useContent } from '../lib/patd/useContent.js';
+import { initialOf } from '../lib/initial.js';
 
 // A fight's controls (Panic at the Dojo, Phase 5), for whichever fight the
 // Scene's mode shows — Simple Combat and Combat are separate fights.
@@ -42,7 +43,7 @@ function Portrait({ fighter, className }) {
   }
   return (
     <span className={`flex items-center justify-center bg-zinc-800 text-xs font-bold uppercase text-zinc-400 ${className}`}>
-      {(fighter?.name ?? '?').slice(0, 1)}
+      {initialOf(fighter?.name)}
     </span>
   );
 }

@@ -6,6 +6,7 @@ import { cropOf } from '../lib/imageCrop.js';
 import CroppedImage from './CroppedImage.jsx';
 import { FolderRosterNode } from './FolderRoster.jsx';
 import { DRAG_MIME, DRAG_PERSON_MIME } from './RelationshipBoard.jsx';
+import { initialOf } from '../lib/initial.js';
 
 // The cast, down the right-hand fifth of the Relationships tab.
 //
@@ -186,7 +187,7 @@ function RailCard({ record, characterId, personId, canEdit, onEdit }) {
         <CroppedImage src={src} crop={cropOf(record)} draggable={false} className="h-8 w-8 shrink-0 panel-cut-sm" />
       ) : (
         <span className="flex h-8 w-8 shrink-0 items-center justify-center panel-cut-sm bg-zinc-800 text-xs font-bold text-zinc-600">
-          {(record.name ?? '?').slice(0, 1).toUpperCase()}
+          {initialOf(record.name)}
         </span>
       )}
       <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-zinc-300">

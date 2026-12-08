@@ -3,6 +3,8 @@
 // dashed ring, with "Copy" under it. `copies`: tiles of kind 'copy' ({ col,
 // row, owner_id }, stored squares); `quadOf(col, row)`: the square's polygon
 // in stage pixels; `ownerOf(combatantId)`: { name, image_url } or null.
+import { initialOf } from '../lib/initial.js';
+
 export default function CopyLayer({ copies, quadOf, ownerOf, zIndex = 9 }) {
   if (!copies.length) return null;
   return (
@@ -24,7 +26,7 @@ export default function CopyLayer({ copies, quadOf, ownerOf, zIndex = 9 }) {
               {owner?.image_url ? (
                 <img src={owner.image_url} alt="" className="h-full w-full object-cover grayscale-[40%]" draggable={false} />
               ) : (
-                <span className="flex h-full w-full items-center justify-center text-xs font-bold uppercase text-violet-200">{(owner?.name ?? '?').slice(0, 1)}</span>
+                <span className="flex h-full w-full items-center justify-center text-xs font-bold uppercase text-violet-200">{initialOf(owner?.name)}</span>
               )}
             </div>
             <span className="-mt-1 rounded-sm bg-violet-950/90 px-1 font-display text-[9px] font-bold uppercase leading-tight text-violet-200">Copy</span>

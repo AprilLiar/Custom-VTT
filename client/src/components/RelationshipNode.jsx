@@ -7,6 +7,7 @@ import { portraitSrc } from '../lib/image.js';
 import { cropOf } from '../lib/imageCrop.js';
 import CroppedImage from './CroppedImage.jsx';
 import HaloText from './HaloText.jsx';
+import { initialOf } from '../lib/initial.js';
 
 // One person, placed. The portrait is the whole hit target; the name and any
 // nickname hang beneath it and are never overlapped (see HaloText).
@@ -139,7 +140,7 @@ export default function RelationshipNode({
             className={`flex items-center justify-center panel-cut border-2 bg-zinc-800 text-4xl font-bold text-zinc-600 ${selected ? 'border-brand-500' : 'border-zinc-700'}`}
             style={{ width: NODE_WIDTH, height: PORTRAIT_HEIGHT }}
           >
-            {(person?.name ?? '?').slice(0, 1).toUpperCase()}
+            {initialOf(person?.name)}
           </div>
         )}
 

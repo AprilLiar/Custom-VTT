@@ -12,6 +12,7 @@ import { fileToSceneBackground } from '../lib/image.js';
 import { cropOf } from '../lib/imageCrop.js';
 import { GRID_OFFSET_LIMIT, GRID_SIZE_MAX, GRID_SIZE_MIN, normalizeGrid } from '../lib/combatGrid.js';
 import CroppedImage from './CroppedImage.jsx';
+import { initialOf } from '../lib/initial.js';
 
 // The Combat mode's side panels (Panic at the Dojo, Phase 3), standing in for
 // the Scene drawers while the map is up:
@@ -64,7 +65,7 @@ function FighterChip({ fighter, label }) {
           <CroppedImage src={fighter.image_url} crop={crop} alt="" className="h-full w-full rounded-full" draggable={false} />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-xs font-bold uppercase text-zinc-400">
-            {fighter.name.slice(0, 1)}
+            {initialOf(fighter.name)}
           </span>
         )}
       </span>

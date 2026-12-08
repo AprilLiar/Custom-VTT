@@ -5,6 +5,7 @@ import { portraitSrc } from '../lib/image.js';
 import { cropOf } from '../lib/imageCrop.js';
 import CroppedImage from './CroppedImage.jsx';
 import { PATCH } from '../lib/patchNotes.js';
+import { initialOf } from '../lib/initial.js';
 
 // Shown on every fresh load, before anything else. A display filter, not
 // auth: picking a character just tells the server (via identity:set, see
@@ -55,7 +56,7 @@ export default function RoleModal() {
                       {src ? (
                         <CroppedImage src={src} crop={cropOf(c)} className="h-full w-full" />
                       ) : (
-                        c.name.slice(0, 1).toUpperCase()
+                        initialOf(c.name)
                       )}
                     </div>
                     <span className="font-display min-w-0 truncate font-semibold text-zinc-200">

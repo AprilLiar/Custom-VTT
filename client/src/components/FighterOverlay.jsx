@@ -9,6 +9,7 @@ import { KIND_CLASS, TokenIcon } from '../lib/panicIcons.jsx';
 import { HP_MAX, barsLeft, isTakenOut } from '../lib/hpBars.js';
 import { cropOf } from '../lib/imageCrop.js';
 import CroppedImage from './CroppedImage.jsx';
+import { initialOf } from '../lib/initial.js';
 
 // Everything drawn around one fighter in a fight (Panic at the Dojo, Phase 4),
 // shared by the Combat map's tokens and Simple Combat's miniatures.
@@ -36,7 +37,7 @@ function Portrait({ fighter, className }) {
     <CroppedImage src={fighter.image_url} crop={cropFrom(fighter.crop)} top={Boolean(fighter.top)} alt={fighter.name} className={className} draggable={false} />
   ) : (
     <span className={`flex items-center justify-center bg-zinc-700 text-[10px] font-bold uppercase text-zinc-200 ${className}`}>
-      {(fighter.name ?? '?').slice(0, 1)}
+      {initialOf(fighter.name)}
     </span>
   );
 }

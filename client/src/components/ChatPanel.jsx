@@ -16,6 +16,7 @@ import CroppedImage from './CroppedImage.jsx';
 import { cropOf } from '../lib/imageCrop.js';
 import { useDiceMarks } from '../lib/diceMarks.js';
 import { DieFace } from './actions/DiceBoard.jsx';
+import { initialOf } from '../lib/initial.js';
 
 // A fighter as a fight card names them: their round token (or portrait).
 function FighterChip({ fighter }) {
@@ -29,7 +30,7 @@ function FighterChip({ fighter }) {
           <CroppedImage src={fighter.image_url} crop={crop} top={Boolean(fighter.top)} alt="" className="h-full w-full rounded-full" />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-[10px] font-bold uppercase text-zinc-400">
-            {(fighter?.name ?? '?').slice(0, 1)}
+            {initialOf(fighter?.name)}
           </span>
         )}
       </span>

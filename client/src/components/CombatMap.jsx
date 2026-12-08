@@ -34,6 +34,7 @@ import MapBorderLayer from './MapBorders.jsx';
 import { HazardBadges, hazardsAt } from './HazardBadges.jsx';
 import { isTakenOut } from '../lib/hpBars.js';
 import { useHandMove } from './HandMoveDialog.jsx';
+import { initialOf } from '../lib/initial.js';
 
 // The Combat view (Panic at the Dojo, Phase 3): the Scene's Combat Background,
 // fitted whole into the stage, its square grid, and every placed token.
@@ -811,7 +812,7 @@ export function Token({ token, center, size, lifted = false, animate = true, sli
           <CroppedImage src={token.image_url} crop={cropFrom(token.crop)} top={Boolean(token.top)} alt={token.name} className="h-full w-full rounded-full" draggable={false} />
         ) : (
           <span className="flex h-full w-full items-center justify-center font-display text-lg font-bold uppercase text-zinc-300">
-            {(token.name ?? '?').slice(0, 1)}
+            {initialOf(token.name)}
           </span>
         )}
       </div>
