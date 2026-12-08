@@ -1003,6 +1003,9 @@ export async function initDb() {
   // **Scene music (decided):** a song for the Scene (Scene and Simple Combat)
   // and one for Combat — tracks of the hidden "Scene music" playlist.
   await ensureColumn('scenes', 'scene_track_id', 'INTEGER');
+  // One song for Scene and Combat (decided): the Scene song plays in every mode
+  // (the Combat song, if one was set before, is kept but not used).
+  await ensureColumn('scenes', 'music_combined', 'INTEGER NOT NULL DEFAULT 0');
   await ensureColumn('scenes', 'combat_track_id', 'INTEGER');
   // **Stance Contests:** a contestant's hidden mini-arena is a Scene of its contest
   // (left out of every Scene list); its targets are hidden characters.

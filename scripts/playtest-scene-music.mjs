@@ -1,7 +1,8 @@
 // Playtest: Scene music — a Scene's song (Scene and Simple Combat) and its
 // Combat song, set in the Scene editor; activating the Scene and switching
 // its mode plays the right one on loop, replacing the global music; a Scene
-// without a song stops a Scene song left playing.
+// without a song stops a Scene song left playing; "One song for Scene and
+// Combat" plays one song in every mode without a break.
 //
 //   (start the dev server first)
 //   node scripts/playtest-scene-music.mjs
@@ -95,6 +96,32 @@ gm.emit('scene:update', { sceneId: a.id, name: a.name, sceneSong: null });
 await sleep(400);
 music = await jf(`/api/scenes/${a.id}/music?role=gm`);
 check('clearing the active Scene\'s song stops it', music.scene === null && !audio?.isPlaying, JSON.stringify([music, audio]));
+
+console.log('\n--- one song for Scene and Combat ---');
+gm.emit('scene:update', { sceneId: a.id, name: a.name, sceneSong: { name: 'Calm', url: 'https://youtu.be/ddddddddddd' }, combatSong: { name: 'Battle', url: 'https://youtu.be/eeeeeeeeeee' } });
+await sleep(400);
+gm.emit('scene:set_mode', { mode: 'scene' });
+await sleep(400);
+const calm = audio?.trackId;
+const anchor = audio?.anchorId;
+gm.emit('scene:update', { sceneId: a.id, name: a.name, musicCombined: true });
+await sleep(400);
+music = await jf(`/api/scenes/${a.id}/music?role=gm`);
+check('the toggle is saved', music.combined === true, JSON.stringify(music));
+check('turning it on leaves the playing Scene song alone (no restart)', audio?.trackId === calm && audio?.anchorId === anchor && audio.isPlaying, JSON.stringify(audio));
+for (const mode of ['combat', 'simple', 'combat', 'scene']) {
+  gm.emit('scene:set_mode', { mode });
+  await sleep(400);
+  check(`switching to ${mode}: the same song plays on without a break (both set: the Scene one)`, audio?.trackId === calm && audio?.anchorId === anchor && audio.isPlaying, JSON.stringify(audio));
+}
+gm.emit('scene:update', { sceneId: a.id, name: a.name, sceneSong: null });
+await sleep(400);
+gm.emit('scene:set_mode', { mode: 'scene' });
+await sleep(400);
+check('only a Combat song set: it is the one song, in the Scene too', audio?.name === 'Battle' && audio.isPlaying, JSON.stringify(audio));
+gm.emit('scene:update', { sceneId: a.id, name: a.name, musicCombined: false });
+await sleep(400);
+check('turned off again: the Scene (no Scene song) stops it', !audio?.isPlaying, JSON.stringify(audio));
 
 gm.emit('audio:stop');
 for (const s of [a, b]) gm.emit('scene:delete', { sceneId: s.id });

@@ -3,6 +3,6 @@
 // package.json versions — a test checks they match) and rewrite `note` as ONE
 // sentence on every push to main.
 export const PATCH = {
-  version: '0.3.15',
-  note: "Renaming folders and Scene Pictures now uses the app's own name box instead of the browser's, and every name field has a 😊 button with emoji to drop in.",
+  version: '0.3.16',
+  note: "A Scene can now use one song for Scene and Combat (a toggle in the Scene editor): switching modes keeps it playing without a break.",
 };

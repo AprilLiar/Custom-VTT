@@ -1051,13 +1051,13 @@ app.get('/api/scene-pictures', wrap(async (req, res) => {
 app.get('/api/scenes/:id/music', wrap(async (req, res) => {
   const viewer = viewerFromQuery(req.query);
   if (viewer?.role !== 'gm') return res.status(403).json({ error: 'GM only' });
-  const scene = await one('SELECT scene_track_id, combat_track_id FROM scenes WHERE id = ?', [Number(req.params.id)]);
+  const scene = await one('SELECT scene_track_id, combat_track_id, music_combined FROM scenes WHERE id = ?', [Number(req.params.id)]);
   if (!scene) return res.status(404).json({ error: 'No such Scene' });
   const song = async (id) => {
     const t = id != null ? await one('SELECT name, youtube_id FROM audio_tracks WHERE id = ?', [id]) : null;
     return t ? { name: t.name, url: `https://www.youtube.com/watch?v=${t.youtube_id}` } : null;
   };
-  res.json({ scene: await song(scene.scene_track_id), combat: await song(scene.combat_track_id) });
+  res.json({ scene: await song(scene.scene_track_id), combat: await song(scene.combat_track_id), combined: Boolean(scene.music_combined) });
 }));
 
 app.get('/api/scenes', wrap(async (req, res) => {
@@ -1488,8 +1488,11 @@ async function saveSceneSong(currentTrackId, song) {
 }
 async function applySceneMusic({ restart = false } = {}) {
   const st = await one('SELECT active_scene_id FROM scene_state WHERE id = 1');
-  const scene = st?.active_scene_id ? await one('SELECT combat_mode, scene_track_id, combat_track_id FROM scenes WHERE id = ?', [st.active_scene_id]) : null;
-  const want = scene ? (scene.combat_mode === 'combat' ? scene.combat_track_id : scene.scene_track_id) : null;
+  const scene = st?.active_scene_id ? await one('SELECT combat_mode, scene_track_id, combat_track_id, music_combined FROM scenes WHERE id = ?', [st.active_scene_id]) : null;
+  // **One song for Scene and Combat (decided, per Scene):** the same song in
+  // every mode — the Scene's, or the Combat one if only that was set — so a
+  // mode switch finds it already playing and never interrupts it.
+  const want = !scene ? null : scene.music_combined ? (scene.scene_track_id ?? scene.combat_track_id) : scene.combat_mode === 'combat' ? scene.combat_track_id : scene.scene_track_id;
   const state = await one(AUDIO_STATE_SQL);
   if (want != null && (await one('SELECT id FROM audio_tracks WHERE id = ?', [want]))) {
     if (restart || state?.track_id !== want || !state?.is_playing) await startTrack(want, 0);
@@ -2091,7 +2094,7 @@ io.on('connection', (socket) => {
   // but unlike the image it never needs an "absent means unchanged" branch
   // of its own: an invalid/missing value just falls back to whatever the
   // Scene already had, rather than being treated as "no change requested."
-  on('scene:update', async ({ sceneId, name, imageData, imageMimeType, backgroundFit, timestampId, sceneSong, combatSong, ...payload }) => {
+  on('scene:update', async ({ sceneId, name, imageData, imageMimeType, backgroundFit, timestampId, sceneSong, combatSong, musicCombined, ...payload }) => {
     if (socket.data.identity?.role !== 'gm') return;
     const scene = await one('SELECT * FROM scenes WHERE id = ?', [sceneId]);
     const sceneName = String(name ?? '').trim();
@@ -2112,6 +2115,13 @@ io.on('connection', (socket) => {
     await run('UPDATE scenes SET timestamp_id = ? WHERE id = ?', [cue, scene.id]);
     // **Scene music:** the Scene's song and the Combat song (undefined: untouched).
     let musicChanged = false;
+    // One song for Scene and Combat (undefined: untouched). Flipping it alone
+    // never restarts a song already playing.
+    let combinedChanged = false;
+    if (musicCombined !== undefined && Boolean(musicCombined) !== Boolean(scene.music_combined)) {
+      await run('UPDATE scenes SET music_combined = ? WHERE id = ?', [musicCombined ? 1 : 0, scene.id]);
+      combinedChanged = true;
+    }
     for (const [song, column] of [[sceneSong, 'scene_track_id'], [combatSong, 'combat_track_id']]) {
       if (song === undefined) continue;
       const id = await saveSceneSong(scene[column], song);
@@ -2139,7 +2149,7 @@ io.on('connection', (socket) => {
     // carries a copy of that row, not a live join, so it needs its own push.
     const state = await one('SELECT active_scene_id FROM scene_state WHERE id = 1');
     if (state?.active_scene_id === scene.id) await emitStageUpdated();
-    if (musicChanged && state?.active_scene_id === scene.id) await applySceneMusic({ restart: true });
+    if ((musicChanged || combinedChanged) && state?.active_scene_id === scene.id) await applySceneMusic({ restart: musicChanged });
   });
 
   on('scene:set_folder', async ({ sceneId, folderId }) => {

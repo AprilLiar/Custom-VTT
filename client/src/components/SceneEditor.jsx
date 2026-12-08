@@ -60,12 +60,17 @@ export default function SceneEditor({ scene, onClose }) {
   const [songs, setSongs] = useState({ scene: { name: '', url: '' }, combat: { name: '', url: '' } });
   const [songsDirty, setSongsDirty] = useState({ scene: false, combat: false });
   const [songError, setSongError] = useState(null);
+  // **One song for Scene and Combat (decided, per Scene):** a single Music
+  // field; switching between Scene, Simple Combat and Combat never interrupts it.
+  const [combined, setCombined] = useState(false);
   useEffect(() => {
     let alive = true;
     fetch(`/api/scenes/${scene.id}/music?role=gm`)
       .then((r) => (r.ok ? r.json() : null))
       .then((m) => {
-        if (alive && m) setSongs({ scene: m.scene ?? { name: '', url: '' }, combat: m.combat ?? { name: '', url: '' } });
+        if (!alive || !m) return;
+        setSongs({ scene: m.scene ?? { name: '', url: '' }, combat: m.combat ?? { name: '', url: '' } });
+        setCombined(Boolean(m.combined));
       })
       .catch(console.error);
     const onTitle = ({ url, title }) => {
@@ -85,6 +90,16 @@ export default function SceneEditor({ scene, onClose }) {
       socket.off('scene:song_rejected', onRejected);
     };
   }, [scene.id]);
+  // Turning it on with only a Combat song set makes that the one song; with
+  // both set, the Scene song stays (the Combat one is kept for turning it off).
+  const toggleCombined = (on) => {
+    setCombined(on);
+    if (on && !songs.scene.url.trim() && songs.combat.url.trim()) {
+      setSongs((cur) => ({ scene: cur.combat, combat: { name: '', url: '' } }));
+      setSongsDirty({ scene: true, combat: true });
+    }
+  };
+
   const setSong = (which, patch) => {
     setSongs((cur) => ({ ...cur, [which]: { ...cur[which], ...patch } }));
     setSongsDirty((d) => ({ ...d, [which]: true }));
@@ -133,6 +148,7 @@ export default function SceneEditor({ scene, onClose }) {
       timestampId: timestampId === '' ? null : Number(timestampId),
       ...(songsDirty.scene ? { sceneSong: songs.scene.url.trim() ? songs.scene : null } : {}),
       ...(songsDirty.combat ? { combatSong: songs.combat.url.trim() ? songs.combat : null } : {}),
+      musicCombined: combined,
       ...(picture ?? {}),
     });
   };
@@ -224,10 +240,38 @@ export default function SceneEditor({ scene, onClose }) {
             &ldquo;Current&rdquo; Timestamp is left alone.
           </p>
         </div>
-        {[
-          ['scene', 'Scene music', 'Plays on loop while this Scene is active — in Simple Combat too.'],
-          ['combat', 'Combat music', 'Plays on loop instead while the Scene is in Combat.'],
-        ].map(([which, label, hint]) => (
+        <div>
+          <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-500">One song for Scene and Combat</label>
+          <div className="flex gap-2" role="radiogroup" aria-label="One song for Scene and Combat">
+            {[
+              [true, 'On'],
+              [false, 'Off'],
+            ].map(([v, label]) => (
+              <button
+                key={label}
+                type="button"
+                role="radio"
+                aria-checked={combined === v}
+                onClick={() => toggleCombined(v)}
+                className={`min-h-9 flex-1 panel-cut-sm border px-3 text-sm font-semibold ${
+                  combined === v ? 'border-brand-500 bg-brand-600 text-white' : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:border-brand-500'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1 text-[11px] leading-snug text-zinc-500">
+            On: one Music field, and switching between Scene, Simple Combat and Combat keeps the song playing without a break.
+          </p>
+        </div>
+        {(combined
+          ? [['scene', 'Music', 'Plays on loop while this Scene is active — in Scene, Simple Combat and Combat alike, never interrupted by a switch.']]
+          : [
+              ['scene', 'Scene music', 'Plays on loop while this Scene is active — in Simple Combat too.'],
+              ['combat', 'Combat music', 'Plays on loop instead while the Scene is in Combat.'],
+            ]
+        ).map(([which, label, hint]) => (
           <div key={which}>
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-500">{label}</label>
             <input
