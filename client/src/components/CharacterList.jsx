@@ -14,6 +14,7 @@ import { usePictureUpload } from '../lib/usePictureUpload.jsx';
 import CroppedImage from './CroppedImage.jsx';
 import { flattenFolderTree, folderPath } from '../lib/folders.js';
 import FolderTreeNav from './FolderTreeNav.jsx';
+import EmojiPicker from './EmojiPicker.jsx';
 import DialogShell from './DialogShell.jsx';
 import { initialOf } from '../lib/initial.js';
 
@@ -67,6 +68,7 @@ function MoveToFolderDialog({ character, folders, onClose }) {
 function AddCharacterForm({ folders, currentFolder, onDone }) {
   const { role } = useRole();
   const [name, setName] = useState('');
+  const nameInRef = useRef(null);
   const [type, setType] = useState('pc');
   const [folderId, setFolderId] = useState(currentFolder);
   const [busy, setBusy] = useState(false);
@@ -135,12 +137,14 @@ function AddCharacterForm({ folders, currentFolder, onDone }) {
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={upload.pick} />
         {upload.dialog}
         <input
+          ref={nameInRef}
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Character name"
           className="min-w-0 flex-1 panel-cut-sm border border-zinc-700 bg-zinc-800 px-3 py-2 text-zinc-100 outline-none focus:border-brand-500"
         />
+        <EmojiPicker inputRef={nameInRef} value={name} onChange={setName} className="self-stretch" />
       </div>
       {role === 'gm' && (
         <div className="flex overflow-hidden panel-cut-sm border border-zinc-700 text-sm font-semibold">

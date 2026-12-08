@@ -4,6 +4,7 @@ import { getScenePictures } from '../lib/api.js';
 import { fileToScenePicture } from '../lib/image.js';
 import { Check } from 'lucide-react';
 import Thumb from './Thumb.jsx';
+import NameDialog from './NameDialog.jsx';
 
 // The Scene tab's shared picture editor (Scene tab plan, Phase 3: upload,
 // rename, delete — Phase 1 shipped the list-only skeleton this replaces).
@@ -30,6 +31,7 @@ import Thumb from './Thumb.jsx';
 export default function ScenePicturesEditor({ ownerType, ownerId, canEdit = false, hasPortrait = false }) {
   const [pictures, setPictures] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [naming, setNaming] = useState(null); // the picture being named
   const fileRef = useRef(null);
 
   useEffect(() => {
@@ -94,10 +96,8 @@ export default function ScenePicturesEditor({ ownerType, ownerId, canEdit = fals
     }
   };
 
-  const rename = (picture) => {
-    const name = window.prompt('Name this Scene Picture', picture.name);
-    if (name?.trim()) socket.emit('scene_picture:update', { scenePictureId: picture.id, name: name.trim() });
-  };
+  // Our own dialog (NameDialog), not the browser's prompt: emoji welcome.
+  const rename = (picture) => setNaming(picture);
 
   // The FULL profile picture, not the zoomed-in crop this same character's
   // portrait shows elsewhere — the server reads characters.image_data
@@ -194,6 +194,14 @@ export default function ScenePicturesEditor({ ownerType, ownerId, canEdit = fals
         </div>
       )}
       {canEdit && <input ref={fileRef} type="file" accept="image/*" hidden onChange={pick} />}
+      {naming && (
+        <NameDialog
+          title="Name this Scene Picture"
+          initial={naming.name}
+          onSave={(name) => socket.emit('scene_picture:update', { scenePictureId: naming.id, name })}
+          onClose={() => setNaming(null)}
+        />
+      )}
     </div>
   );
 }

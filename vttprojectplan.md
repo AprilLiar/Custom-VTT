@@ -276,7 +276,7 @@ A GM tool that commits the published homebrew into the repo, so Claude can autom
 
 ## Data model
 Every table is created by `server/db.js` (`CREATE TABLE IF NOT EXISTS`, columns via `ensureColumn`). Picture-bearing rows store base64 `image_data`, `image_mime_type`, `image_hash` and, where cropped, `crop_x/y/w/h`.
-- **characters** (`name` — any copyable text emoji welcome (decided): a picture-less figure shows the name's first whole grapheme (`client/src/lib/initial.js` `initialOf`, never `slice(0, 1)`, which halves an emoji into "�"); `character_type 'pc'|'npc', folder_id, assigned_to`, picture), **character_folders** (`parent_id`).
+- **characters** (`name` — any copyable text emoji welcome (decided): a picture-less figure shows the name's first whole grapheme (`client/src/lib/initial.js` `initialOf`, never `slice(0, 1)`, which halves an emoji into "�"); **names are typed in the app's own fields, never the browser's `window.prompt`** (decided): renaming a folder (every folder tree) and naming a Scene Picture open `NameDialog.jsx`; the character sheet's name, Add Character and New folder carry a 😊 button (`EmojiPicker.jsx`, a tray of 50 emoji inserted at the cursor; any pasted emoji works too); `character_type 'pc'|'npc', folder_id, assigned_to`, picture), **character_folders** (`parent_id`).
 - **character_builds** (`character_id, data JSON, updated_at`) — the builder's choices (ids only), XP and its log, hit spends.
 - **combat_profiles** — the combat token picture per character.
 - **counters** (`character_id, name, target_pips, current_pips, reward_type`), **counter_gates** (`counter_id, pip_index, name, description, secret`; unique per pip).

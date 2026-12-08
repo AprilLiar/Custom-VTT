@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { buildFolderTree } from '../lib/folders.js';
+import NameDialog from './NameDialog.jsx';
+import EmojiPicker from './EmojiPicker.jsx';
 
 // Shared nested-folder navigator for both folder systems (character-list
 // folders and move Disciplines) — a vertical, indented tree rather than the
@@ -21,6 +23,8 @@ export default function FolderTreeNav({
 }) {
   const [dropTarget, setDropTarget] = useState(null); // 'root' | folderId | null
   const [newName, setNewName] = useState('');
+  const [renaming, setRenaming] = useState(null); // the folder being renamed
+  const newRef = useRef(null);
   const tree = buildFolderTree(folders);
 
   const dragProps = (target) =>
@@ -45,10 +49,8 @@ export default function FolderTreeNav({
     setNewName('');
   };
 
-  const renameFolder = (folder) => {
-    const name = window.prompt(`Rename ${nounLabel}`, folder.name);
-    if (name?.trim()) onRename(folder.id, name.trim());
-  };
+  // Our own dialog (NameDialog), not the browser's prompt: emoji welcome.
+  const renameFolder = (folder) => setRenaming(folder);
 
   const deleteFolder = (folder) => {
     if (
@@ -123,11 +125,13 @@ export default function FolderTreeNav({
       {canManage && (
         <form onSubmit={createFolder} className="flex gap-1 pt-1">
           <input
+            ref={newRef}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder={`New ${nounLabel}`}
             className="min-h-11 w-0 min-w-0 flex-1 panel-cut-sm border border-zinc-700 bg-zinc-800 px-2 py-1 text-sm outline-none focus:border-brand-500 md:min-h-0"
           />
+          <EmojiPicker inputRef={newRef} value={newName} onChange={setNewName} align="left" />
           <button
             type="submit"
             disabled={!newName.trim()}
@@ -136,6 +140,14 @@ export default function FolderTreeNav({
             +
           </button>
         </form>
+      )}
+      {renaming && (
+        <NameDialog
+          title={`Rename ${nounLabel}`}
+          initial={renaming.name}
+          onSave={(name) => name !== renaming.name && onRename(renaming.id, name)}
+          onClose={() => setRenaming(null)}
+        />
       )}
     </div>
   );

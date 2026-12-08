@@ -5,6 +5,7 @@ import { fileToPortrait, portraitSrc } from '../lib/image.js';
 import { cropOf } from '../lib/imageCrop.js';
 import { usePictureUpload } from '../lib/usePictureUpload.jsx';
 import CroppedImage from './CroppedImage.jsx';
+import EmojiPicker from './EmojiPicker.jsx';
 
 // The character's name and profile picture, above every tab of the sheet.
 //
@@ -68,12 +69,15 @@ export default function CharacterHeader({ character }) {
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={pick} />
       {dialog}
       <div className="min-w-0 flex-1">
-        <input
-          ref={nameRef}
-          value={name}
-          onChange={(e) => onNameChange(e.target.value)}
-          className="w-full panel-cut-sm border border-transparent bg-transparent px-2 py-1 font-display text-3xl font-bold uppercase tracking-wide text-zinc-100 outline-none hover:border-zinc-700 focus:border-brand-500"
-        />
+        <div className="flex items-center gap-1">
+          <input
+            ref={nameRef}
+            value={name}
+            onChange={(e) => onNameChange(e.target.value)}
+            className="min-w-0 flex-1 panel-cut-sm border border-transparent bg-transparent px-2 py-1 font-display text-3xl font-bold uppercase tracking-wide text-zinc-100 outline-none hover:border-zinc-700 focus:border-brand-500"
+          />
+          <EmojiPicker inputRef={nameRef} value={name} onChange={onNameChange} className="h-9" />
+        </div>
         {character.character_type === 'npc' && (
           <span className="ml-2 panel-cut-sm bg-purple-600/30 px-1.5 text-xs font-bold uppercase text-purple-300">
             NPC
