@@ -3,6 +3,6 @@
 // package.json versions — a test checks they match) and rewrite `note` as ONE
 // sentence on every push to main.
 export const PATCH = {
-  version: '0.3.16',
-  note: "A Scene can now use one song for Scene and Combat (a toggle in the Scene editor): switching modes keeps it playing without a break.",
+  version: '0.3.17',
+  note: "Character pictures fixed: the sheet always shows the portrait, a changed picture replaces the old one everywhere, and the newest combat token choice is the one used on the map.",
 };

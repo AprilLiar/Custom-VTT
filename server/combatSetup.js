@@ -10,7 +10,7 @@
 // Kept out of index.js on purpose: it is a self-contained feature with its own
 // tables, and index.js is already the size that makes a file hard to read.
 import { all, one, run } from './db.js';
-import { imageUrl, sanitizeImageMime } from './images.js';
+import { imageUrl, sanitizeImageMime, withImageUrl } from './images.js';
 import { normalizeArmorSources, normalizeUniqueKeys } from '../client/src/lib/panicTokens.js';
 import { normalizeDice } from '../client/src/lib/stanceDice.js';
 
@@ -131,7 +131,16 @@ export async function loadProfile(owner) {
     `SELECT ${PROFILE_COLUMNS} FROM combat_profiles WHERE ${ownerColumn(owner.ownerType)} = ?`,
     [owner.ownerId]
   );
-  return shapeProfile(row, owner);
+  // **Which picture the map really draws (image bug sweep):** a Scene Picture
+  // ticked as the token beats this profile's own picture — the Combat tab shows
+  // it, so the two can't silently disagree.
+  const ticked = await one(
+    `SELECT id, name, image_hash, (image_data IS NOT NULL) AS has_image_data FROM scene_pictures WHERE ${ownerColumn(owner.ownerType)} = ? AND is_token = 1 LIMIT 1`,
+    [owner.ownerId]
+  );
+  const shaped = shapeProfile(row, owner);
+  const tokenPicture = ticked ? withImageUrl('scene-picture')(ticked) : null;
+  return { ...(shaped ?? {}), token_picture: tokenPicture ? { id: tokenPicture.id, name: tokenPicture.name, image_url: tokenPicture.image_url ?? null } : null };
 }
 
 export async function loadReminders(owner) {
@@ -152,7 +161,16 @@ export async function loadAllProfiles() {
       row.character_id != null
         ? { ownerType: 'character', ownerId: row.character_id }
         : { ownerType: 'temp_npc', ownerId: row.temp_npc_id };
-    out[`${owner.ownerType}:${owner.ownerId}`] = shapeProfile(row, owner);
+    out[`${owner.ownerType}:${owner.ownerId}`] = { ...shapeProfile(row, owner), token_picture: null };
+  }
+  // The Scene Picture ticked as the token (it wins on the map), also for a
+  // fighter with no profile row yet — the drawer drags what the map draws.
+  const ticked = await all('SELECT id, name, character_id, temp_npc_id, image_hash, (image_data IS NOT NULL) AS has_image_data FROM scene_pictures WHERE is_token = 1');
+  for (const t of ticked) {
+    const owner = t.character_id != null ? { ownerType: 'character', ownerId: t.character_id } : { ownerType: 'temp_npc', ownerId: t.temp_npc_id };
+    const key = `${owner.ownerType}:${owner.ownerId}`;
+    const shaped = withImageUrl('scene-picture')(t);
+    out[key] = { ...(out[key] ?? shapeProfile(null, owner)), token_picture: { id: t.id, name: t.name, image_url: shaped.image_url ?? null } };
   }
   return out;
 }
@@ -190,6 +208,14 @@ export function registerCombatSetupHandlers({ on, socket, io, mayWrite, cropValu
         [String(imageData), sanitizeImageMime(imageMimeType, 'image/png'), ...cropValues(crop), row.id]
       );
       await stampImageHash('combat-token', row.id);
+      // **The newest choice wins (image bug sweep):** a picture uploaded here
+      // is the token now, so a Scene Picture ticked earlier stops being it —
+      // before, the map kept drawing that old one.
+      const ticked = await all(`SELECT id FROM scene_pictures WHERE ${col} = ? AND is_token = 1`, [owner.ownerId]);
+      if (ticked.length) {
+        await run(`UPDATE scene_pictures SET is_token = 0 WHERE ${col} = ?`, [owner.ownerId]);
+        for (const t of ticked) io.emit('scene_picture:updated', withImageUrl('scene-picture')(await one('SELECT * FROM scene_pictures WHERE id = ?', [t.id])));
+      }
     } else if (clearImage) {
       await run(
         'UPDATE combat_profiles SET image_data = NULL, image_mime_type = NULL, image_hash = NULL, crop_x = NULL, crop_y = NULL, crop_w = NULL, crop_h = NULL WHERE id = ?',

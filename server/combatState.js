@@ -77,7 +77,12 @@ async function fighterCard(row) {
   const r = await one(
     `SELECT COALESCE(c.name, tn.name) AS name, cp.id AS profile_id, cp.image_hash AS token_hash,
             (cp.image_data IS NOT NULL) AS has_token, cp.crop_x, cp.crop_y, cp.crop_w, cp.crop_h,
-            tp.id AS tp_id, tp.image_hash AS tp_hash
+            tp.id AS tp_id, tp.image_hash AS tp_hash,
+            cb.character_id, cb.temp_npc_id,
+            COALESCE(c.image_hash, tn.image_hash) AS portrait_hash,
+            (COALESCE(c.image_data, tn.image_data) IS NOT NULL) AS has_portrait,
+            COALESCE(c.crop_x, tn.crop_x) AS p_crop_x, COALESCE(c.crop_y, tn.crop_y) AS p_crop_y,
+            COALESCE(c.crop_w, tn.crop_w) AS p_crop_w, COALESCE(c.crop_h, tn.crop_h) AS p_crop_h
      FROM combatants cb
      LEFT JOIN characters c ON c.id = cb.character_id
      LEFT JOIN temp_npcs tn ON tn.id = cb.temp_npc_id
@@ -90,11 +95,16 @@ async function fighterCard(row) {
      WHERE cb.id = ?`,
     [row.id]
   );
+  // The portrait, last (image bug sweep: a fighter with only a portrait used
+  // to show a bare letter on their chat cards, unlike the map and turn order).
+  const portrait = r?.has_portrait
+    ? imageUrl(r.character_id != null ? 'character' : 'temp-npc', r.character_id ?? r.temp_npc_id, { present: true, hash: r.portrait_hash })
+    : null;
   return {
     name: r?.name ?? 'Someone',
-    // The Scene Picture ticked as the token first (decided), then the unique token.
-    image_url: r?.tp_id ? imageUrl('scene-picture', r.tp_id, { present: true, hash: r.tp_hash }) : r?.has_token ? imageUrl('combat-token', r.profile_id, { present: true, hash: r.token_hash }) : null,
-    crop: !r?.tp_id && r?.has_token ? { x: r.crop_x, y: r.crop_y, w: r.crop_w, h: r.crop_h } : null,
+    // The Scene Picture ticked as the token first (decided), then the unique token, then the portrait.
+    image_url: r?.tp_id ? imageUrl('scene-picture', r.tp_id, { present: true, hash: r.tp_hash }) : r?.has_token ? imageUrl('combat-token', r.profile_id, { present: true, hash: r.token_hash }) : portrait,
+    crop: r?.tp_id ? null : r?.has_token ? { x: r.crop_x, y: r.crop_y, w: r.crop_w, h: r.crop_h } : portrait ? { x: r.p_crop_x, y: r.p_crop_y, w: r.p_crop_w, h: r.p_crop_h } : null,
     // A Scene Picture as the token: framed from its top, so the face shows.
     ...(r?.tp_id ? { top: true } : {}),
   };

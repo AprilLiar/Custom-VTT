@@ -52,6 +52,10 @@ export default function CombatTab({ ownerType, ownerId, canEdit = false, ownerNa
 
 function TokenPicture({ ownerType, ownerId, profile, canEdit, name, compact = false }) {
   const fileRef = useRef(null);
+  // **The token the map really draws (image bug sweep):** a Scene Picture
+  // ticked as the token beats the picture uploaded here; uploading a new one
+  // here unticks it (server), so the newest choice always wins.
+  const ticked = profile.token_picture ?? null;
   const { pick, dialog, busy } = usePictureUpload({
     process: fileToPortrait,
     name,
@@ -73,6 +77,9 @@ function TokenPicture({ ownerType, ownerId, profile, canEdit, name, compact = fa
       >
         {busy ? (
           <span className="text-xs text-zinc-500">…</span>
+        ) : ticked?.image_url ? (
+          // A ticked Scene Picture is the token on the map (framed from its top).
+          <img src={ticked.image_url} alt={name} className="h-full w-full rounded-full object-cover object-top" />
         ) : profile.image_url ? (
           <CroppedImage src={profile.image_url} crop={cropOf(profile)} alt={name} className="h-full w-full rounded-full" />
         ) : (
@@ -81,6 +88,16 @@ function TokenPicture({ ownerType, ownerId, profile, canEdit, name, compact = fa
       </button>
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={pick} />
       {dialog}
+      {ticked && (
+        <p className={`${compact ? 'max-w-24 text-center text-[10px]' : 'text-xs'} leading-snug text-zinc-400`}>
+          Using the Scene Picture{ticked.name ? ` “${ticked.name}”` : ''}.{' '}
+          {canEdit && (
+            <button type="button" onClick={() => socket.emit('scene_picture:set_token', { scenePictureId: ticked.id })} className="font-semibold text-brand-400 hover:text-brand-300">
+              Stop using it
+            </button>
+          )}
+        </p>
+      )}
       {compact ? (
         canEdit && profile.image_url && (
           <button type="button" onClick={() => socket.emit('combat_profile:update', { ownerType, ownerId, clearImage: true })} className="text-[10px] font-semibold text-red-500 hover:text-red-400">
@@ -91,7 +108,7 @@ function TokenPicture({ ownerType, ownerId, profile, canEdit, name, compact = fa
       <div>
         <h3 className="font-display text-sm font-bold uppercase tracking-wide text-zinc-300">Combat token</h3>
         <p className="text-xs text-zinc-500">
-          The round token placed on the Combat map. The crop chooses what shows inside the circle.
+          The round token placed on the Combat map. The crop chooses what shows inside the circle. A Scene Picture ticked as the token is used instead until you upload one here.
         </p>
         {canEdit && profile.image_url && (
           <button

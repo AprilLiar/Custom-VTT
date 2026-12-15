@@ -44,7 +44,10 @@ function useCombatProfiles() {
 // they have one, otherwise their portrait.
 function fighterOf(ownerType, record, profiles) {
   const profile = profiles[`${ownerType}:${record.id}`];
-  const token = profile?.image_url
+  // The Scene Picture ticked as the token first (as the map draws it).
+  const token = profile?.token_picture?.image_url
+    ? { image_url: profile.token_picture.image_url, crop: null, top: true }
+    : profile?.image_url
     ? { image_url: profile.image_url, crop: { x: profile.crop_x, y: profile.crop_y, w: profile.crop_w, h: profile.crop_h } }
     : { image_url: record.image_url ?? null, crop: { x: record.crop_x, y: record.crop_y, w: record.crop_w, h: record.crop_h } };
   return { ownerType, ownerId: record.id, name: record.name, ...token };
@@ -62,7 +65,7 @@ function FighterChip({ fighter, label }) {
     >
       <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-zinc-600 bg-zinc-800">
         {fighter.image_url ? (
-          <CroppedImage src={fighter.image_url} crop={crop} alt="" className="h-full w-full rounded-full" draggable={false} />
+          <CroppedImage src={fighter.image_url} crop={crop} top={Boolean(fighter.top)} alt="" className="h-full w-full rounded-full" draggable={false} />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-xs font-bold uppercase text-zinc-400">
             {initialOf(fighter.name)}

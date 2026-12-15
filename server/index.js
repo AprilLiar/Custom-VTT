@@ -495,9 +495,9 @@ async function restoreBoard(ownerCharacterId, snapshot) {
   // the database never sees a row pointing at one that is not back yet.
   for (const p of snapshot.people) {
     await run(
-      `INSERT INTO relationship_people (id, owner_character_id, name, image_data, image_mime_type, created_at, crop_x, crop_y, crop_w, crop_h)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [p.id, id, p.name, p.image_data, p.image_mime_type, p.created_at, p.crop_x, p.crop_y, p.crop_w, p.crop_h]
+      `INSERT INTO relationship_people (id, owner_character_id, name, image_data, image_mime_type, image_hash, created_at, crop_x, crop_y, crop_w, crop_h)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [p.id, id, p.name, p.image_data, p.image_mime_type, hashImageData(p.image_data), p.created_at, p.crop_x, p.crop_y, p.crop_w, p.crop_h]
     );
   }
   for (const n of snapshot.nodes) {
@@ -1086,8 +1086,12 @@ app.get('/api/stage', wrap(async (req, res) => {
 }));
 
 app.get('/api/characters/:id', wrap(async (req, res) => {
-  const character = await getCharacter(req.params.id);
-  if (!character) return res.status(404).json({ error: 'not found' });
+  const row = await getCharacter(req.params.id);
+  if (!row) return res.status(404).json({ error: 'not found' });
+  // **Shaped (image bug sweep):** the raw row had the picture's bytes but no
+  // `image_url`, so the sheet's header showed "Add portrait" until some later
+  // update happened to carry the URL.
+  const character = shapeCharacter(row);
   // What survives of the sheet (decided, revised — the pivot): Counters and
   // Role-play. Relationships and Scene Pictures have their own endpoints, and
   // the profile picture rides on `character` itself.
@@ -1152,9 +1156,9 @@ app.post('/api/characters', wrap(async (req, res) => {
       ...(imageData ? cropValues(req.body) : [null, null, null, null]),
     ]
   );
-  const character = await getCharacter(Number(result.lastInsertRowid));
-  await stampImageHash('character', character.id);
-  io.emit('character:created', shapeCharacter(character));
+  await stampImageHash('character', Number(result.lastInsertRowid));
+  const character = shapeCharacter(await getCharacter(Number(result.lastInsertRowid)));
+  io.emit('character:created', character);
   res.status(201).json(character);
 }));
 
@@ -1179,9 +1183,15 @@ app.put('/api/characters/:id', wrap(async (req, res) => {
     await run(`UPDATE characters SET ${sets.join(', ')} WHERE id = ?`, args);
   }
 
-  const updated = await getCharacter(character.id);
-  await stampImageHash('character', updated.id);
-  io.emit('character:updated', shapeCharacter(updated));
+  // **Read back AFTER the hash is stamped (image bug sweep):** reading first
+  // sent everyone the OLD hash, a URL their browsers had cached for a year as
+  // the old picture — a new portrait kept showing the previous one.
+  await stampImageHash('character', character.id);
+  const updated = shapeCharacter(await getCharacter(character.id));
+  io.emit('character:updated', updated);
+  // A new portrait or name shows on the stage too (map tokens and Scene
+  // figures fall back to the portrait) — it used to wait for the next update.
+  if (sets.length) await emitStageUpdated();
   res.json(updated);
 }));
 
@@ -1212,9 +1222,9 @@ async function convertRelationshipNodesToPeople(character) {
     // nothing worth converting there.
     if (ownerCharacterId === character.id) continue;
     const inserted = await run(
-      `INSERT INTO relationship_people (owner_character_id, name, image_data, image_mime_type)
-       VALUES (?, ?, ?, ?)`,
-      [ownerCharacterId, character.name, character.image_data ?? null, character.image_mime_type ?? null]
+      `INSERT INTO relationship_people (owner_character_id, name, image_data, image_mime_type, image_hash)
+       VALUES (?, ?, ?, ?, ?)`,
+      [ownerCharacterId, character.name, character.image_data ?? null, character.image_mime_type ?? null, hashImageData(character.image_data)]
     );
     await run(
       `UPDATE relationship_nodes SET person_id = ?, character_id = NULL
@@ -1882,6 +1892,8 @@ io.on('connection', (socket) => {
     );
     await stampImageHash('temp-npc', npc.id);
     io.emit('temp_npc:updated', withImageUrl('temp-npc')(await one('SELECT * FROM temp_npcs WHERE id = ?', [npc.id])));
+    // Summoned on a Scene: its figure shows the new picture or name now.
+    if (await one('SELECT id FROM scene_summons WHERE temp_npc_id = ? LIMIT 1', [npc.id])) await emitStageUpdated();
   });
 
   on('temp_npc:set_folder', async ({ tempNpcId, folderId }) => {
@@ -2007,6 +2019,8 @@ io.on('connection', (socket) => {
     for (const id of new Set([...was.map((r) => r.id), picture.id])) {
       io.emit('scene_picture:updated', withImageUrl('scene-picture')(await one('SELECT * FROM scene_pictures WHERE id = ?', [id])));
     }
+    // The Combat tab shows which picture is the token: it follows the tick.
+    if (ownerType === 'character') io.emit('combat_profile:updated', { ownerType, ownerId, profile: await loadProfile({ ownerType, ownerId }) });
     await emitStageUpdated();
   });
 
@@ -2024,7 +2038,10 @@ io.on('connection', (socket) => {
     await run('DELETE FROM scene_summons WHERE scene_picture_id = ?', [picture.id]);
     await run('DELETE FROM scene_pictures WHERE id = ?', [picture.id]);
     io.emit('scene_picture:deleted', { scenePictureId: picture.id });
-    if (wasSummoned) await emitStageUpdated();
+    // The token picture gone (image bug sweep): the Combat tab and the map fall
+    // back at once, instead of the map drawing a picture that no longer exists.
+    if (picture.is_token && ownerType === 'character') io.emit('combat_profile:updated', { ownerType, ownerId, profile: await loadProfile({ ownerType, ownerId }) });
+    if (wasSummoned || picture.is_token) await emitStageUpdated();
   });
 
   // ---------------------------------------------------------------------
