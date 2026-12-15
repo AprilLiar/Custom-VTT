@@ -8,7 +8,7 @@ import { useCharacterFolders as useSharedCharacterFolders } from '../lib/sceneLi
 import { buildFolderTree, byNaturalName } from '../lib/folders.js';
 import { FolderRosterNode } from './FolderRoster.jsx';
 import { beginFighterDrag } from '../lib/combatDrag.js';
-import { fileToSceneBackground } from '../lib/image.js';
+import { fileToCombatMap } from '../lib/image.js';
 import { cropOf } from '../lib/imageCrop.js';
 import { GRID_OFFSET_LIMIT, GRID_SIZE_MAX, GRID_SIZE_MIN, normalizeGrid } from '../lib/combatGrid.js';
 import CroppedImage from './CroppedImage.jsx';
@@ -194,8 +194,25 @@ export function CombatMapDrawer({ scene, tokenCount }) {
     if (!file) return;
     setBusy(true);
     try {
-      const processed = await fileToSceneBackground(file);
-      if (processed) socket.emit('scene:set_combat_image', processed);
+      const processed = await fileToCombatMap(file);
+      if (!processed) return;
+      // **Same map, sharper picture (decided):** replacing a map with the same
+      // picture at another resolution (same shape, ±1%) keeps the grid on it —
+      // the grid is measured in the picture's own pixels, so it scales along.
+      const sizeOf = (src) =>
+        new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      const before = scene?.combat_image_url && scene.combat_image_own ? await sizeOf(scene.combat_image_url) : null;
+      const after = await sizeOf(`data:${processed.imageMimeType};base64,${processed.imageData}`);
+      socket.emit('scene:set_combat_image', processed);
+      if (before && after && before.w !== after.w && Math.abs(before.w / before.h - after.w / after.h) < 0.01 * (after.w / after.h)) {
+        const k = after.w / before.w;
+        change({ size: Math.round(grid.size * k), offsetX: Math.round(grid.offsetX * k), offsetY: Math.round(grid.offsetY * k) });
+      }
     } catch (err) {
       console.error(err);
     } finally {

@@ -138,67 +138,72 @@ export function fileToChatImage(file) {
   });
 }
 
-// A Scene Picture: a Character's or Temp NPC's transparent-PNG art for the
-// stage (Scene tab plan, Phase 3). Same "PNG stays PNG, else JPEG 0.85"
-// branch as fileToSmallImage, just a much bigger cap — this is meant to
-// show at real screen height, not as a thumbnail, so 128px would be a
-// blurry mess. No crop step: scene_pictures carries no crop_* columns, and
-// cropping a character cutout the way a portrait photo gets cropped
-// doesn't make sense — the art is already framed the way it's meant to
-// show.
-const SCENE_PICTURE_MAX_SIDE = 1024;
+// **Big pictures keep their quality (decided, play feedback: "much worse than
+// those I am uploading").** Scene Pictures, Scene backdrops and Combat maps are
+// shown at real screen size, so they are no longer squeezed through the
+// thumbnail settings: a picture already within its cap is **stored exactly as
+// uploaded** (a 1920×1080 JPEG or WebP keeps every pixel and its own
+// compression); only a larger one is scaled down, and re-encoded at WebP 0.92.
+// A heavy PNG (a photo saved as PNG) becomes near-lossless WebP 0.95 rather
+// than shipping megabytes of base64. Socket.io takes 8MB, so even a 4K map fits.
+const KEEP_AS_IS = new Set(['image/jpeg', 'image/webp', 'image/png']);
+const PNG_KEEP_BYTES = 2.5 * 1024 * 1024; // a lean PNG (a cutout) stays PNG
+const KEEP_BYTES = 5 * 1024 * 1024;
+const LARGE_QUALITY = 0.92;
 
-export function fileToScenePicture(file) {
-  return new Promise((resolve, reject) => {
+const readAsDataUrl = (file) =>
+  new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('could not read file'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('not a readable image'));
-      img.onload = () => {
-        const scale = Math.min(1, SCENE_PICTURE_MAX_SIDE / Math.max(img.width, img.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        const png = file.type === 'image/png';
-        resolve(encode(canvas, { alpha: png }));
-      };
-      img.src = reader.result;
-    };
+    reader.onload = () => resolve(reader.result);
     reader.readAsDataURL(file);
   });
-}
-
-// A Scene's fullscreen backdrop (Scene tab plan, Phase 4). Capped by WIDTH,
-// not longest side, unlike fileToScenePicture above — a backdrop is always
-// meant to be landscape-ish and read at real screen width, so width is the
-// dimension that actually matters here (mirrors fileToPortrait's own "cap
-// at N wide" framing, just a much bigger N). PNG-preserving all the same,
-// on the off chance a GM composites a backdrop with real transparency.
-const SCENE_BACKGROUND_MAX_WIDTH = 1600;
-
-export function fileToSceneBackground(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('could not read file'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('not a readable image'));
-      img.onload = () => {
-        const scale = Math.min(1, SCENE_BACKGROUND_MAX_WIDTH / img.width);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        const png = file.type === 'image/png';
-        resolve(encode(canvas, { alpha: png }));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+const loadImage = (src) =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onerror = () => reject(new Error('not a readable image'));
+    img.onload = () => resolve(img);
+    img.src = src;
   });
+
+// `maxWidth` caps the width, `maxSide` the longest side (either or both).
+async function fileToLargeImage(file, { maxWidth = Infinity, maxSide = Infinity } = {}) {
+  const dataUrl = await readAsDataUrl(file);
+  const img = await loadImage(dataUrl);
+  const scale = Math.min(1, maxWidth / img.width, maxSide / Math.max(img.width, img.height));
+  const png = file.type === 'image/png';
+  if (scale === 1 && KEEP_AS_IS.has(file.type) && file.size <= (png ? PNG_KEEP_BYTES : KEEP_BYTES)) {
+    return { imageData: String(dataUrl).split(',')[1], imageMimeType: file.type };
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const quality = scale === 1 ? 0.95 : LARGE_QUALITY;
+  const webp = canvas.toDataURL('image/webp', quality);
+  if (webp.startsWith('data:image/webp')) return { imageData: webp.split(',')[1], imageMimeType: 'image/webp' };
+  const fallback = png ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality);
+  return { imageData: fallback.split(',')[1], imageMimeType: png ? 'image/png' : 'image/jpeg' };
 }
+
+// A Scene Picture: a Character's or Temp NPC's art for the stage, shown at
+// real screen height (2048px covers a 1080p screen at 2× too). No crop step:
+// the art is already framed the way it's meant to show.
+const SCENE_PICTURE_MAX_SIDE = 2048;
+export const fileToScenePicture = (file) => fileToLargeImage(file, { maxSide: SCENE_PICTURE_MAX_SIDE });
+
+// A Scene's fullscreen backdrop: up to 4K wide, so a 1920×1080 picture is
+// stored untouched.
+const SCENE_BACKGROUND_MAX_WIDTH = 3840;
+export const fileToSceneBackground = (file) => fileToLargeImage(file, { maxWidth: SCENE_BACKGROUND_MAX_WIDTH });
+
+// A Combat map (the Combat Background): zoomed into, so up to 4096px on its
+// longest side — a square battle map keeps its detail.
+const COMBAT_MAP_MAX_SIDE = 4096;
+export const fileToCombatMap = (file) => fileToLargeImage(file, { maxSide: COMBAT_MAP_MAX_SIDE });
 
 // Small square-ish art for Moves and Tells: cap the longest side at 128px,
 // keeping PNG (with transparency) when the source is PNG.

@@ -614,7 +614,7 @@ async function buildStagePayload({ skipDrawingsFor = null } = {}) {
     ? await all(
         `
     SELECT ss.id, ss.side, ss.character_id, ss.temp_npc_id, ss.scene_picture_id,
-           ss.pos_x, ss.pos_y, COALESCE(c.scene_scale, tn.scene_scale, 1) AS scale, ss.is_hidden, ss.lane_slot,
+           ss.pos_x, ss.pos_y, ss.scale, ss.is_hidden, ss.lane_slot,
            sp.image_hash AS picture_hash,
            COALESCE(c.name, tn.name) AS name
     FROM scene_summons ss
@@ -2380,8 +2380,10 @@ io.on('connection', (socket) => {
 
     if (!existing) {
       await run(
-        `INSERT INTO scene_summons (scene_id, ${ownerColumn}, scene_picture_id, side) VALUES (?, ?, ?, ?)`,
-        [state.active_scene_id, ownerId, picture.id, side]
+        // A new figure starts at the size this character was last given.
+        `INSERT INTO scene_summons (scene_id, ${ownerColumn}, scene_picture_id, side, scale)
+         VALUES (?, ?, ?, ?, COALESCE((SELECT scene_scale FROM ${ownerType === 'character' ? 'characters' : 'temp_npcs'} WHERE id = ?), 1))`,
+        [state.active_scene_id, ownerId, picture.id, side, ownerId]
       );
     } else if (existing.scene_picture_id === picture.id) {
       await dropSummonFightState([existing.id]);
@@ -2468,11 +2470,12 @@ io.on('connection', (socket) => {
     const ownerType = summon.character_id != null ? 'character' : 'temp_npc';
     const ownerId = summon.character_id ?? summon.temp_npc_id;
     if (!mayWriteScenePicture(viewer, ownerType, ownerId)) return;
-    // **One size per character (decided):** the size is the character's (or
-    // Temp NPC's) — every Scene's figure of them follows, and new summons too.
+    // **A figure's size is this Scene's (decided, revised — play feedback):**
+    // resizing it here leaves the character's figures on other Scenes alone.
+    // The character only remembers it as the starting size of its next summon.
     const next = clamp(Number(scale), 0.25, 4);
+    await run('UPDATE scene_summons SET scale = ? WHERE id = ?', [next, summon.id]);
     await run(`UPDATE ${ownerType === 'character' ? 'characters' : 'temp_npcs'} SET scene_scale = ? WHERE id = ?`, [next, ownerId]);
-    await run(`UPDATE scene_summons SET scale = ? WHERE ${ownerType === 'character' ? 'character_id' : 'temp_npc_id'} = ?`, [next, ownerId]);
     await emitStageUpdated();
   });
 

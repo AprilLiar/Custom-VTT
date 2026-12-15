@@ -3,6 +3,6 @@
 // package.json versions — a test checks they match) and rewrite `note` as ONE
 // sentence on every push to main.
 export const PATCH = {
-  version: '0.3.17',
-  note: "Character pictures fixed: the sheet always shows the portrait, a changed picture replaces the old one everywhere, and the newest combat token choice is the one used on the map.",
+  version: '0.3.18',
+  note: "Scene backdrops, Combat maps and Scene Pictures now keep their full upload quality (re-upload older ones), and a character's figure size is now set per Scene.",
 };

@@ -176,8 +176,8 @@ check(
   JSON.stringify(belowArtwork)
 );
 
-// ============================================ 5. one size per character
-console.log('\n--- a figure\'s size is the character\'s: every Scene follows ---');
+// ============================================ 5. a figure's size is its Scene's
+console.log('\n--- a figure\'s size stays on its own Scene; a new summon starts at the last one ---');
 gm.emit('stage:resize_summon', { summonId: aliceSummon.id, scale: 1.75 });
 gm.emit('scene:create', { name: `Drag2 ${stamp}` });
 await sleep(400);
@@ -193,7 +193,7 @@ await sleep(300);
 gm.emit('scene:activate', { sceneId: scene.id });
 await sleep(300);
 const aliceBack = await summonOf(alice.id, null);
-check('resizing her there resizes her on the first Scene too (0.8)', aliceBack.id === aliceSummon.id && aliceBack.scale === 0.8, JSON.stringify(aliceBack));
+check('resizing her there leaves her figure on the first Scene alone (still 1.75)', aliceBack.id === aliceSummon.id && aliceBack.scale === 1.75, JSON.stringify(aliceBack));
 gm.emit('scene:delete', { sceneId: scene2.id });
 
 gm.emit('scene:delete', { sceneId: scene.id });
