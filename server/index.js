@@ -40,6 +40,7 @@ import { drainFx } from './fx.js';
 import { lightAll } from './lightSelect.js';
 import { guestsOf, parseBattleColumn } from '../client/src/lib/battleParams.js';
 import { registerBattleHandlers } from './battle.js';
+import { tableSettingsChanged, tableSettingsRow } from './tableSettings.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3001;
@@ -558,22 +559,21 @@ function mayWriteScenePicture(viewer, ownerType, ownerId) {
 // `skipDrawingsFor`: a Scene id whose drawings the clients already hold — left
 // out (play feedback 8: strokes have their own events; only a Scene change needs them all).
 async function buildStagePayload({ skipDrawingsFor = null } = {}) {
-  const state = await one('SELECT active_scene_id FROM scene_state WHERE id = 1');
+  // **Round trips (the speed work, decided):** the active Scene in ONE query
+  // (joined through scene_state), then everything that depends only on it in
+  // one parallel wave — 13 trips one after another became about 3.
   // **Hash and a presence flag, never the bytes (bandwidth).** The backdrop is
   // the biggest single row in this payload, and this payload is emitted PER
   // SOCKET from thirteen call sites — every drag, every resize, every summon.
   // Selecting `image_hash` instead of `image_data` is most of why a stage
   // broadcast went from hundreds of kilobytes to hundreds of bytes.
-  const sceneRow = state?.active_scene_id
-    ? await one(
-        `SELECT id, name, image_hash, image_source_id,
-                (image_data IS NOT NULL) AS has_image, background_fit, combat_mode,
-                combat_image_hash, (combat_image_data IS NOT NULL) AS has_combat_image,
-                grid_size, grid_offset_x, grid_offset_y, grid_opacity, simple_weight, combat_weight, battle
-         FROM scenes WHERE id = ?`,
-        [state.active_scene_id]
-      )
-    : null;
+  const sceneRow = await one(
+    `SELECT id, name, image_hash, image_source_id,
+            (image_data IS NOT NULL) AS has_image, background_fit, combat_mode,
+            combat_image_hash, (combat_image_data IS NOT NULL) AS has_combat_image,
+            grid_size, grid_offset_x, grid_offset_y, grid_opacity, simple_weight, combat_weight, battle
+     FROM scenes WHERE id = (SELECT active_scene_id FROM scene_state WHERE id = 1)`
+  );
   // Guest Heroes: whoever is a Guest on the active Scene is any hero player's to control.
   const battles = parseBattleColumn(sceneRow?.battle);
   setGuestCharacters([...guestsOf(battles.simple), ...guestsOf(battles.combat)]);
@@ -610,8 +610,11 @@ async function buildStagePayload({ skipDrawingsFor = null } = {}) {
   // Scene now (scene_summons.scene_id, NOT NULL; see db.js's own comment
   // on the column), so this only ever reads the ACTIVE Scene's own roster.
   // No active Scene means nothing to show, same as the backdrop itself.**
-  const summonRows = activeScene
-    ? await all(
+  const skipDrawings = activeScene != null && activeScene.id === skipDrawingsFor;
+  const sid = activeScene?.id ?? null;
+  const [summonRows, simpleLanes, simpleStates, drawings, combatTokens, fightSimple, fightCombat, tiles, borders, tableSettings] = await Promise.all([
+    activeScene
+    ? all(
         `
     SELECT ss.id, ss.side, ss.character_id, ss.temp_npc_id, ss.scene_picture_id,
            ss.pos_x, ss.pos_y, ss.scale, ss.is_hidden, ss.lane_slot,
@@ -626,7 +629,21 @@ async function buildStagePayload({ skipDrawingsFor = null } = {}) {
   `,
         [activeScene.id]
       )
-    : [];
+    : [],
+    readSimpleLanes(),
+    activeScene ? loadSimpleStates(activeScene.id) : new Map(),
+    skipDrawings
+      ? undefined
+      : activeScene
+      ? all('SELECT id, points, color, width, is_eraser FROM scene_drawings WHERE scene_id = ? ORDER BY id ASC', [activeScene.id])
+      : [],
+    activeScene ? loadCombatTokens(activeScene.id) : [],
+    activeScene ? loadFightState(activeScene.id, 'simple') : null,
+    activeScene ? loadFightState(activeScene.id, 'combat') : null,
+    loadMapTiles(sid),
+    loadMapBorders(sid),
+    readTableSettings(),
+  ]);
   // **Not `withImageUrl` here.** That helper reads `row.id` by definition, and a
   // summon row's own id is `scene_summons.id` — the PICTURE belongs to
   // `scene_pictures.id`, which rides along as `scene_picture_id`. So this one is
@@ -635,11 +652,9 @@ async function buildStagePayload({ skipDrawingsFor = null } = {}) {
   // Simple Combat's lane, packed over EVERY summon (hidden ones included) in
   // summon order, before the per-viewer redaction — so a space a hidden
   // fighter stands in is taken for everyone, and looks empty to a Player.
-  const simpleLanes = await readSimpleLanes();
   // Characters only: a Temp NPC's figure never takes a lane space (decided).
   const lane = packLane([...summonRows].filter((s) => s.character_id != null).sort((a, b) => a.id - b.id), simpleLanes);
   // Simple Combat fight state (Phase 4), per summon.
-  const simpleStates = activeScene ? await loadSimpleStates(activeScene.id) : new Map();
   const summons = summonRows.map(({ picture_hash, ...summon }) => ({
     ...summon,
     lane_slot: lane.get(summon.id) ?? null,
@@ -654,18 +669,9 @@ async function buildStagePayload({ skipDrawingsFor = null } = {}) {
   // bearing here (see db.js's own comment on scene_drawings — an eraser
   // stroke only erases what was drawn before it, in this exact order, on
   // every viewer's own canvas).
-  const skipDrawings = activeScene != null && activeScene.id === skipDrawingsFor;
-  const drawings = skipDrawings
-    ? undefined
-    : activeScene
-    ? await all(
-        'SELECT id, points, color, width, is_eraser FROM scene_drawings WHERE scene_id = ? ORDER BY id ASC',
-        [activeScene.id]
-      )
-    : [];
-  // The Combat map's tokens (Phase 3) — nothing on them is hidden, so every
-  // viewer gets the same list.
-  const combatTokens = activeScene ? await loadCombatTokens(activeScene.id) : [];
+  // (Drawings: oldest first, `id ASC` — replay order is load-bearing, an eraser
+  // stroke only erases what came before it. The Combat map's tokens: nothing
+  // on them is hidden, so every viewer gets the same list.)
   // Per fighter (`character:<id>` / `temp_npc:<id>`): which Unique tokens
   // their token row shows and the names of their Stances — what the token
   // panel needs, for both fights at once.
@@ -673,14 +679,9 @@ async function buildStagePayload({ skipDrawingsFor = null } = {}) {
     ? await loadFighterSetup(new Set([...summons.map((x) => x.character_id), ...combatTokens.map((t) => t.character_id)].filter((id) => id != null)))
     : {};
   // Phase 5: each mode's fight (rounds, order, a pending Stance pick), or null.
-  const fights = activeScene
-    ? { simple: await loadFightState(activeScene.id, 'simple'), combat: await loadFightState(activeScene.id, 'combat') }
-    : { simple: null, combat: null };
-  // Map tiles, per mode — public, like the tokens.
-  const tiles = await loadMapTiles(activeScene?.id ?? null);
-  // Map borders (Combat map only) — public too.
-  const borders = await loadMapBorders(activeScene?.id ?? null);
-  const laneY = (await readTableSettings()).laneY;
+  const fights = { simple: fightSimple, combat: fightCombat };
+  // (Map tiles and borders, per mode — public, like the tokens.)
+  const laneY = tableSettings.laneY;
   return { activeScene, summons, drawings, combatTokens, simpleLanes, laneY, fighterSetup, fights, tiles, borders };
 }
 
@@ -711,13 +712,13 @@ async function dropSummonFightState(summonIds) {
 
 // The table settings as the client sees them: { simpleLanes, laneY }.
 async function readTableSettings() {
-  const row = await one('SELECT simple_lanes, lane_y, skills_enabled, world_of_cardboard, range_opacity FROM table_settings WHERE id = 1');
+  const row = await tableSettingsRow();
   return { simpleLanes: clampLanes(row?.simple_lanes), laneY: clampLaneY(row?.lane_y ?? undefined), skillsEnabled: row?.skills_enabled !== 0, worldOfCardboard: row?.world_of_cardboard !== 0, rangeOpacity: Math.min(100, Math.max(0, Number(row?.range_opacity ?? 50))) };
 }
 
 // How many lanes Simple Combat has (table_settings.simple_lanes, 1-3).
 async function readSimpleLanes() {
-  return clampLanes((await one('SELECT simple_lanes FROM table_settings WHERE id = 1'))?.simple_lanes);
+  return clampLanes((await tableSettingsRow())?.simple_lanes);
 }
 
 // Per-viewer redaction of the unfiltered snapshot above — a Hidden summon
@@ -742,7 +743,8 @@ async function emitStageUpdated() {
   // they can see (a Hidden summon's never cross the wire).
   const beats = drainFx();
   // The active Scene's drawings only when the Scene changed (the client keeps its own).
-  const built = await buildStagePayload({ skipDrawingsFor: lastDrawingsSceneId });
+  // (The running Stance Contest is looked up beside the payload — speed work.)
+  const [built, contest] = await Promise.all([buildStagePayload({ skipDrawingsFor: lastDrawingsSceneId }), runningContest()]);
   lastDrawingsSceneId = built.activeScene?.id ?? null;
   for (const viewerSocket of io.sockets.sockets.values()) {
     const payload = stagePayloadFor(built, viewerSocket.data?.identity);
@@ -755,7 +757,7 @@ async function emitStageUpdated() {
     viewerSocket.emit('stage:updated', payload);
   }
   // A Stance Contest's arenas change with the same engine work: everyone watches live.
-  if (await runningContest()) io.emit('contest:state', await contestState());
+  if (contest) io.emit('contest:state', await contestState());
 }
 
 // A private board must never cross the wire to another player, so this is a
@@ -2459,6 +2461,7 @@ io.on('connection', (socket) => {
     if (skillsEnabled !== undefined) await run('UPDATE table_settings SET skills_enabled = ? WHERE id = 1', [skillsEnabled ? 1 : 0]);
     if (simpleLanes !== undefined) await run('UPDATE table_settings SET simple_lanes = ? WHERE id = 1', [clampLanes(simpleLanes)]);
     if (laneY !== undefined) await run('UPDATE table_settings SET lane_y = ? WHERE id = 1', [laneY === null ? null : clampLaneY(laneY)]);
+    tableSettingsChanged();
     io.emit('table_settings:updated', await readTableSettings());
     await emitStageUpdated();
   });

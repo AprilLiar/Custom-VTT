@@ -639,7 +639,24 @@ export default function CombatMap({
         <BattleMarks battle={scene?.battle?.combat} tokens={placed} quadOf={tileQuadOf} centerOf={tokenCenter} size={tokenSize} width={stageWidth} height={stageHeight} />
       )}
       {/* Squares to pick (phase D): above the tiles, below the tokens. */}
-      {ready && <ActiveRangeLayer mode="combat" active={activeCombatantId != null && active} quadOf={tileQuadOf} width={stageWidth} height={stageHeight} zIndex={6} />}
+      {ready && (
+        <ActiveRangeLayer
+          mode="combat"
+          active={activeCombatantId != null && active}
+          quadOf={tileQuadOf}
+          width={stageWidth}
+          height={stageHeight}
+          zIndex={6}
+          follow={(() => {
+            // The range rides on the token: where it is drawn now — the square
+            // under a drag in progress, else its (displayed) square.
+            const t = placed.find((x) => x.id === activeCombatantId);
+            if (!t || t.col == null) return null;
+            const at = dragging?.id === t.id ? hoverCell : null;
+            return { combatantId: t.id, col: at?.col ?? t.col, row: at?.row ?? t.row };
+          })()}
+        />
+      )}
       {ready && <PickViewLayer mode="combat" sceneId={scene?.id} quadOf={tileQuadOf} width={stageWidth} height={stageHeight} zIndex={7} />}
       {ready && <SquarePickLayer mode="combat" sceneId={scene?.id} quadOf={tileQuadOf} width={stageWidth} height={stageHeight} zIndex={8} />}
 

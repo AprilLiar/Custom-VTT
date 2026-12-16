@@ -38,6 +38,7 @@ import { CONTEST_BY_KEY, normalizeCustom } from '../client/src/lib/contests.js';
 import { battleActionIdsFor } from '../client/src/lib/patd/battleActions.js';
 import { tieStooges } from './stooges.js';
 import { clearRewind, pushRewindPoint, rewindList, rewindOnce } from './rewind.js';
+import { tableSettingsRow } from './tableSettings.js';
 
 // The fight's reaction window (phase F): { seq, activeId, offers: { [id]: { clusters, … } }, done } | null.
 export const windowOf = (row) => {
@@ -127,8 +128,14 @@ export async function loadFighters(sceneId, mode) {
 
 // A fight as the stage payload carries it.
 export async function loadFightState(sceneId, mode) {
-  const row = await one('SELECT * FROM fights WHERE scene_id = ? AND mode = ?', [sceneId, mode]);
+  // The fight and its rewind list together (speed work): the list joins on
+  // the Scene and mode, so it needn't wait for the fight's id.
+  const [row, rewinds] = await Promise.all([
+    one('SELECT * FROM fights WHERE scene_id = ? AND mode = ?', [sceneId, mode]),
+    all('SELECT rp.id, rp.label FROM rewind_points rp JOIN fights f ON f.id = rp.fight_id WHERE f.scene_id = ? AND f.mode = ? ORDER BY rp.id DESC', [sceneId, mode]),
+  ]);
   if (!row) return null;
+  const rewindP = Promise.resolve(rewinds);
   let order = [];
   try {
     order = JSON.parse(row.turn_order || '[]');
@@ -177,7 +184,7 @@ export async function loadFightState(sceneId, mode) {
     // and who waits for the resolving stack to finish. Null when none.
     interrupt: interruptOf(row.id),
     // **GM Rewind:** what the next steps back would undo, newest first (up to 5).
-    rewind: (await rewindList(row.id)).map((r) => r.label),
+    rewind: (await rewindP).map((r) => r.label),
     // Who may still react to the last Action (phase F), or null.
     reaction_window: (() => {
       const w = windowOf(row);
@@ -254,7 +261,7 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
       const at = new Map(rows.map((r) => [r.id, r.grid_col != null ? `${r.grid_col},${r.grid_row}` : null]));
       return fighters.map((f) => ({ ...f, square: at.get(f.combatantId) ?? null }));
     }
-    const lanes = clampLanes((await one('SELECT simple_lanes FROM table_settings WHERE id = 1'))?.simple_lanes);
+    const lanes = clampLanes((await tableSettingsRow())?.simple_lanes);
     const summons = await all('SELECT id, lane_slot FROM scene_summons WHERE scene_id = ? AND character_id IS NOT NULL ORDER BY id', [fight.scene_id]);
     const packed = packLane(summons, lanes);
     return fighters.map((f) => {
@@ -709,8 +716,9 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
     // The ally given the turn by Heroic Spirit (phase F) may end it too.
     if (viewer?.role !== 'gm' && !controlsCharacter(viewer, board.character_id) && !controlsCharacter(viewer, data.heroic?.characterId)) return;
     if (data.committing) return;
-    const c = await one('SELECT scene_id, mode FROM combatants WHERE id = ?', [board.combatant_id]);
-    const fight = c ? await one('SELECT * FROM fights WHERE scene_id = ? AND mode = ?', [c.scene_id, c.mode]) : null;
+    // The fight of this fighter, in one read (the speed work).
+    const fight = await one('SELECT f.*, f.scene_id AS scene_id, f.mode AS mode FROM fights f JOIN combatants c ON c.scene_id = f.scene_id AND c.mode = f.mode WHERE c.id = ?', [board.combatant_id]);
+    const c = fight ? { scene_id: fight.scene_id, mode: fight.mode } : null;
     if (!fight || orderOf(fight)[fight.turn_index]?.id !== board.combatant_id) return;
     if (phaseOf(fight)?.kind === 'late') return;
     // Late Movement first, if anyone holds Speed (phase D); the turn ends when it's done.
@@ -1114,7 +1122,7 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
   };
   on('contest:start', async ({ def, sides } = {}) => {
     if (!isGm()) return;
-    const skillsOn = (await one('SELECT skills_enabled FROM table_settings WHERE id = 1'))?.skills_enabled !== 0;
+    const skillsOn = (await tableSettingsRow())?.skills_enabled !== 0;
     const def_ = def?.key === 'custom' ? normalizeCustom(def) : CONTEST_BY_KEY[def?.key] ? { key: def.key } : null;
     const r = await startContest({ def: def_ ?? def, sides, originSceneId: await activeSceneId(), skillsOn });
     if (r.error) return socket.emit('contest:error', { error: r.error });

@@ -55,12 +55,19 @@ export function createActionRunner(kit) {
   const { envFor, ask, emitEvent, postCard, emitStageUpdated, emit, queued } = kit;
   const saveQ = (rollId, data) => queued(() => saveBoard(rollId, data, emit));
 
+  // The board and its fight in one parallel wave (the speed work: three reads
+  // one after another, several times per Action, before).
   const fightOfBoard = async (rollId) => {
-    const row = await one('SELECT * FROM dice_marks WHERE roll_id = ?', [rollId]);
+    const [row, fight] = await Promise.all([
+      one('SELECT * FROM dice_marks WHERE roll_id = ?', [rollId]),
+      one(
+        `SELECT f.* FROM fights f JOIN combatants c ON c.scene_id = f.scene_id AND c.mode = f.mode
+         WHERE c.id = (SELECT combatant_id FROM dice_marks WHERE roll_id = ?)`,
+        [rollId]
+      ),
+    ]);
     if (!row) return {};
-    const c = await one('SELECT scene_id, mode FROM combatants WHERE id = ?', [row.combatant_id]);
-    const fight = c ? await one('SELECT * FROM fights WHERE scene_id = ? AND mode = ?', [c.scene_id, c.mode]) : null;
-    return { row, fight };
+    return { row, fight: fight ?? null };
   };
 
   // Pays a token placement for real; → the payment scope or { error }.
@@ -667,9 +674,9 @@ export function createActionRunner(kit) {
       data.committing = true;
       await saveQ(rollId, data);
       // **GM Rewind:** the whole fight as it is, kept once the Action really happens.
-      const mark = await rewindMark(fight.id);
-      // Snapshot first, with the board's pool as it was (added numbers come back too).
-      const snap = await takeSnapshot(fight.id);
+      // The GM Rewind mark and the Action's own snapshot (with the board's pool
+      // as it was — added numbers come back too), taken together (speed work).
+      const [mark, snap] = await Promise.all([rewindMark(fight.id), takeSnapshot(fight.id)]);
       const ins = await queued(() =>
         run('INSERT INTO fight_snapshots (fight_id, roll_id, placement_key, data) VALUES (?, ?, ?, ?)', [fight.id, rollId, next.key, JSON.stringify({ ...snap, board: { extra: data.extra ?? [], results: data.results ?? [] } })])
       );

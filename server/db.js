@@ -202,9 +202,21 @@ function rowsOf(result) {
 // no caller can ever read or write against a half-built schema — the queue is
 // an optimisation of *when* the DDL is sent, never of whether it has landed
 // before the next statement that might depend on it.
+// **`DOGFIGHT_FAKE_RTT=<ms>` (profiling only):** every round trip waits that
+// long first, so a local file database behaves like Turso across the network
+// — the speed work measures real wall time with it (scripts/profile-fight.mjs).
+const FAKE_RTT = Number(process.env.DOGFIGHT_FAKE_RTT) || 0;
+const SQL_LOG = process.env.DOGFIGHT_SQLLOG === '1';
+const tripRaw = (fn) => (FAKE_RTT ? new Promise((r) => setTimeout(r, FAKE_RTT)).then(fn) : fn());
+// `DOGFIGHT_SQLLOG=1`: every statement with a timestamp, to see one action's trips in order.
+const trip = (fn, sql) => {
+  if (SQL_LOG) console.log(`[sql] ${Date.now()} ${String(sql ?? '').replace(/\s+/g, ' ').slice(0, 140)}`);
+  return tripRaw(fn);
+};
+
 export async function all(sql, args = []) {
   if (ddlQueue?.length) await flushDdl();
-  return rowsOf(await trackTrip(() => connectDb().execute({ sql, args }), sql));
+  return rowsOf(await trackTrip(() => trip(() => connectDb().execute({ sql, args }), sql), sql));
 }
 
 export async function one(sql, args = []) {
@@ -214,7 +226,7 @@ export async function one(sql, args = []) {
 
 export async function run(sql, args = []) {
   if (ddlQueue?.length) await flushDdl();
-  return trackTrip(() => connectDb().execute({ sql, args }), sql);
+  return trackTrip(() => trip(() => connectDb().execute({ sql, args }), sql), sql);
 }
 
 // **Many statements, one round trip (decided, new — Phase 2 of the round-trip
@@ -247,7 +259,7 @@ export async function readMany(statements) {
   // One trip for the whole group — which is the entire point of this function,
   // and why the profiler counts it as one.
   const results = await trackTrip(
-    () => connectDb().batch(list.map(([sql, args = []]) => ({ sql, args })), 'read'),
+    () => trip(() => connectDb().batch(list.map(([sql, args = []]) => ({ sql, args })), 'read'), `batch:read x${list.length}: ${list[0][0]}`),
     `batch:read x${list.length}`
   );
   return results.map(rowsOf);
@@ -265,7 +277,7 @@ export async function writeMany(statements) {
     return [await run(sql, args)];
   }
   return trackTrip(
-    () => connectDb().batch(list.map(([sql, args = []]) => ({ sql, args })), 'write'),
+    () => trip(() => connectDb().batch(list.map(([sql, args = []]) => ({ sql, args })), 'write'), `batch:write x${list.length}: ${list[0][0]}`),
     `batch:write x${list.length}`
   );
 }

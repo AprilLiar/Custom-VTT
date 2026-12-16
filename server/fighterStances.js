@@ -41,10 +41,19 @@ export async function loadAllDerived() {
   return map;
 }
 
+// **From the shared cache (the speed work):** a fight's world is built before
+// every engine step, and it read each fighter's build with its own round trip.
+// The cache (cleared by builds.js on every build write) makes those free; each
+// caller gets its own copy, so nothing it changes can leak into another's.
 export async function derivedFor(characterId) {
   if (characterId == null) return null;
-  const rows = await all('SELECT data FROM character_builds WHERE character_id = ?', [Number(characterId)]);
-  return rows[0] ? derive(rows[0].data) : null;
+  const d = (await loadAllDerived()).get(Number(characterId));
+  if (!d) return null;
+  try {
+    return structuredClone(d);
+  } catch {
+    return d; // (not cloneable — shared, read-only by convention)
+  }
 }
 
 // [{ id, name, dice }] — empty for a Temp NPC, a character without a build,

@@ -6,13 +6,18 @@ import { all, one, run } from '../db.js';
 
 const COLS = ['tokens', 'challenge_id', 'hp_max', 'hp_current', 'hp_bars', 'hp_broken', 'dizzy', 'active_stance_key', 'frantic_pick', 'grid_col', 'grid_row', 'bled_round', 'damage_taken', 'damage_max', 'felled', 'stooge_out', 'stance_lost', 'declared_stance'];
 
+// (The speed work: the fight row, then everything else in one parallel wave.)
+const snapshotReads = (fight) => [
+  all(`SELECT id, ${COLS.join(', ')} FROM combatants WHERE scene_id = ? AND mode = ?`, [fight.scene_id, fight.mode]),
+  all('SELECT col, row, kind, owner_id, placed_by FROM map_tiles WHERE scene_id = ? AND mode = ?', [fight.scene_id, fight.mode]),
+  fight.mode === 'simple' ? all('SELECT id, lane_slot FROM scene_summons WHERE scene_id = ?', [fight.scene_id]) : [],
+];
+const snapshotOf = (fightId, fight, [combatants, tiles, lane]) => ({ fightId, sceneId: fight.scene_id, mode: fight.mode, combatants, tiles, lane, runtime: fight.runtime });
+
 export async function takeSnapshot(fightId) {
   const fight = await one('SELECT * FROM fights WHERE id = ?', [fightId]);
   if (!fight) return null;
-  const combatants = await all(`SELECT id, ${COLS.join(', ')} FROM combatants WHERE scene_id = ? AND mode = ?`, [fight.scene_id, fight.mode]);
-  const tiles = await all('SELECT col, row, kind, owner_id, placed_by FROM map_tiles WHERE scene_id = ? AND mode = ?', [fight.scene_id, fight.mode]);
-  const lane = fight.mode === 'simple' ? await all('SELECT id, lane_slot FROM scene_summons WHERE scene_id = ?', [fight.scene_id]) : [];
-  return { fightId, sceneId: fight.scene_id, mode: fight.mode, combatants, tiles, lane, runtime: fight.runtime };
+  return snapshotOf(fightId, fight, await Promise.all(snapshotReads(fight)));
 }
 
 // Run inside the write queue.
@@ -35,11 +40,15 @@ export async function restoreSnapshot(snap) {
 // turn as well as an Action.
 const FIGHT_COLS = ['allies', 'enemies', 'renegades', 'round', 'turn_order', 'turn_index', 'pending_stance_combatant', 'prev_turn_order', 'movement_phase', 'reaction_window', 'runtime', 'declaring'];
 export async function takeFullSnapshot(fightId) {
-  const base = await takeSnapshot(fightId);
-  if (!base) return null;
-  const fight = await one(`SELECT ${FIGHT_COLS.join(', ')} FROM fights WHERE id = ?`, [fightId]);
-  const scene = await one('SELECT battle FROM scenes WHERE id = ?', [base.sceneId]);
-  const boards = await all('SELECT dm.roll_id, dm.data, dm.active FROM dice_marks dm JOIN combatants cb ON cb.id = dm.combatant_id WHERE cb.scene_id = ? AND cb.mode = ?', [base.sceneId, base.mode]);
+  const row = await one('SELECT * FROM fights WHERE id = ?', [fightId]);
+  if (!row) return null;
+  const [combatants, tiles, lane, scene, boards] = await Promise.all([
+    ...snapshotReads(row),
+    one('SELECT battle FROM scenes WHERE id = ?', [row.scene_id]),
+    all('SELECT dm.roll_id, dm.data, dm.active FROM dice_marks dm JOIN combatants cb ON cb.id = dm.combatant_id WHERE cb.scene_id = ? AND cb.mode = ?', [row.scene_id, row.mode]),
+  ]);
+  const base = snapshotOf(fightId, row, [combatants, tiles, lane]);
+  const fight = Object.fromEntries(FIGHT_COLS.map((k) => [k, row[k] ?? null]));
   return { ...base, full: true, fight, battle: scene?.battle ?? null, boards };
 }
 

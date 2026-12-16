@@ -24,7 +24,8 @@ import { sceneGrid } from './combatMap.js';
 import { evalValue, gridDistance, ruleSupport, runRule, targetable } from '../client/src/lib/patd/interpreter.js';
 import { controlsCharacter } from './control.js';
 import { hpOf, saveHp, serialized, shapeFightState } from './combatState.js';
-import { assembles, derivedFor, franticPickOf } from './fighterStances.js';
+import { assembles, derivedFor, franticPickOf, loadAllDerived } from './fighterStances.js';
+import { tableSettingsRow } from './tableSettings.js';
 import { armorSourcesOf, franticOptions, hasRuleIn, stanceOfBuild } from '../client/src/lib/patd/build.js';
 import { patdContent } from './patdContent.js';
 import { listenersFor, relationTo, turnEvents } from '../client/src/lib/patd/engine/bus.js';
@@ -201,17 +202,26 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
     const ids = new Set([...JSON.parse(fight.allies || '[]'), ...JSON.parse(fight.enemies || '[]'), ...JSON.parse(fight.renegades || '[]')]);
     // Three Way Battles: the Renegades are everyone else's enemy.
     const sideOf = (id) => (JSON.parse(fight.allies || '[]').includes(id) ? 'allies' : JSON.parse(fight.renegades || '[]').includes(id) ? 'renegades' : 'enemies');
-    const rows = (await all('SELECT cb.*, c.name, c.character_type FROM combatants cb JOIN characters c ON c.id = cb.character_id WHERE cb.scene_id = ? AND cb.mode = ?', [sceneId, mode])).filter((r) => ids.has(r.id));
-    const scene = await one('SELECT simple_weight, combat_weight, battle FROM scenes WHERE id = ?', [sceneId]);
+    // **One parallel wave (the speed work):** everything the world needs that
+    // depends only on the fight, read together instead of one after another.
+    const [allRows, scene, tiles, borders, settings, simplePack, bounds0] = await Promise.all([
+      all('SELECT cb.*, c.name, c.character_type FROM combatants cb JOIN characters c ON c.id = cb.character_id WHERE cb.scene_id = ? AND cb.mode = ?', [sceneId, mode]),
+      one('SELECT simple_weight, combat_weight, battle FROM scenes WHERE id = ?', [sceneId]),
+      all('SELECT id, col, row, kind, owner_id, placed_by, attached_to FROM map_tiles WHERE scene_id = ? AND mode = ?', [sceneId, mode]),
+      // **Map borders (Combat map only):** walking never crosses them, teleports
+      // not through purple, range not through those that block it (borders.js).
+      mode === 'combat' ? loadMapBorders(sceneId) : [],
+      tableSettingsRow(),
+      mode === 'simple' ? all('SELECT id, lane_slot FROM scene_summons WHERE scene_id = ? AND character_id IS NOT NULL ORDER BY id', [sceneId]) : null,
+      mode === 'simple' ? null : mapBounds(sceneId),
+      loadAllDerived(),
+    ]);
+    const rows = allRows.filter((r) => ids.has(r.id));
     // Fight Setup's Complications and Battle Parameters (lib/battleParams.js).
     const battle = parseBattleColumn(scene?.battle)[mode];
     const weight = WEIGHT_BY_KEY[mode === 'simple' ? scene?.simple_weight : scene?.combat_weight] ?? MIDDLEWEIGHT;
     // Squares: a map cell, or a lane space as (column, lane).
     let squareOf = (r) => (r.grid_col != null ? { col: r.grid_col, row: r.grid_row } : null);
-    const tiles = await all('SELECT id, col, row, kind, owner_id, placed_by, attached_to FROM map_tiles WHERE scene_id = ? AND mode = ?', [sceneId, mode]);
-    // **Map borders (Combat map only):** walking never crosses them, teleports
-    // not through purple, range not through those that block it (borders.js).
-    const borders = mode === 'combat' ? await loadMapBorders(sceneId) : [];
     const borderEdges = edgeMap(borders);
     let tileSquare = (t) => ({ col: t.col, row: t.row });
     // Where a square is stored (lanes keep tiles as space index, row 0).
@@ -219,12 +229,12 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
     let lanes = 1;
     // **World of Cardboard (optional rule, book p.58 — a table setting, on by
     // default):** off, a Wall stops a push or pull (they slide along it).
-    const cardboard = (await one('SELECT world_of_cardboard FROM table_settings WHERE id = 1'))?.world_of_cardboard !== 0;
+    const cardboard = settings?.world_of_cardboard !== 0;
     // The arena's edge (phase D): the lanes' ends, or the map image's padding.
     let bounds = null;
     if (mode === 'simple') {
-      lanes = clampLanes((await one('SELECT simple_lanes FROM table_settings WHERE id = 1'))?.simple_lanes);
-      const packed = packLane(await all('SELECT id, lane_slot FROM scene_summons WHERE scene_id = ? AND character_id IS NOT NULL ORDER BY id', [sceneId]), lanes);
+      lanes = clampLanes(settings?.simple_lanes);
+      const packed = packLane(simplePack, lanes);
       squareOf = (r) => {
         const slot = r.summon_id != null ? packed.get(r.summon_id) : null;
         return slot == null ? null : { col: slot % 10, row: Math.floor(slot / 10) };
@@ -233,7 +243,7 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
       storedOf = (sq) => ({ col: sq.row * 10 + sq.col, row: 0 });
       bounds = { colMin: 0, colMax: 9, rowMin: 0, rowMax: lanes - 1 };
     } else {
-      bounds = await mapBounds(sceneId);
+      bounds = bounds0;
     }
     // The tiles in board squares — changed in place when a Wall is smashed.
     const tileList = tiles.filter((t) => t.kind !== 'copy').map((t) => ({ ...tileSquare(t), kind: t.kind, placed_by: t.placed_by ?? null }));
@@ -2022,8 +2032,8 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
   // saved with env.save() (only the fight's chain writes it).
   const envFor = async (fightRow, tg = null) => {
     const key = `${fightRow.scene_id}:${fightRow.mode}`;
-    const rt = await loadRuntime(fightRow.id);
-    const { world, fighters, byId, onTrap, movers } = await buildWorld(fightRow);
+    // The runtime and the world together (the speed work).
+    const [rt, { world, fighters, byId, onTrap, movers }] = await Promise.all([loadRuntime(fightRow.id), buildWorld(fightRow)]);
     const env = {
       key,
       gen: gen(key),
@@ -2934,12 +2944,16 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
       if (mastermind && env) origins.push(...world.alliesOf(f).filter((a) => a.id !== f.id && a.square && !atZero(a.hp) && world.inRange(f, a, { mode: 'visible', origin: 'self' })));
       const out = new Map();
       for (const o of origins) {
+        // `own`: measured from their own square — the client keeps those on the
+        // token as it moves (attached to it), a Copy's or ally's stay put.
+        const own = o === f;
         for (const sq of world.spaces(o, { mode: 'stance' }, {})) {
           if (origins.some((x) => x.square.col === sq.col && x.square.row === sq.row)) continue;
-          out.set(`${sq.col},${sq.row}`, { col: sq.col, row: sq.row });
+          const k = `${sq.col},${sq.row}`;
+          out.set(k, { col: sq.col, row: sq.row, own: own || Boolean(out.get(k)?.own) });
         }
       }
-      return { combatantId: id, squares: [...out.values()] };
+      return { combatantId: id, origin: { col: f.square.col, row: f.square.row }, squares: [...out.values()] };
     },
     interruptOffers(fightRow) {
       return reactionOffers(fightRow, activeOf(fightRow));

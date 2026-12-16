@@ -229,7 +229,20 @@ export default function SimpleCombatLane({
       {/* Copies (phase E), on their lane spaces. */}
       <CopyLayer copies={tiles.filter((t) => t.kind === 'copy')} quadOf={tileQuadOf} ownerOf={(id) => summons.find((s) => s.fight?.combatant_id === id) ?? null} zIndex={2} />
       {/* Spaces to pick (phase D): space = lane × 10 + column. */}
-      <ActiveRangeLayer mode="simple" active={activeCombatantId != null} quadOf={(col, row) => geometry.segments[row * 10 + col]?.points ?? null} width={stageWidth} height={stageHeight} zIndex={2} />
+      <ActiveRangeLayer
+        mode="simple"
+        active={activeCombatantId != null}
+        quadOf={(col, row) => (col >= 0 && col < 10 ? geometry.segments[row * 10 + col]?.points ?? null : null)}
+        width={stageWidth}
+        height={stageHeight}
+        zIndex={2}
+        follow={(() => {
+          // The range rides on the figure: its slot as drawn now (lane × 10 + space).
+          const s = summons.find((x) => x.fight?.combatant_id === activeCombatantId);
+          const slot = s ? placed.get(s.id) : null;
+          return slot == null ? null : { combatantId: activeCombatantId, col: slot % 10, row: Math.floor(slot / 10) };
+        })()}
+      />
       <PickViewLayer mode="simple" quadOf={(col, row) => geometry.segments[row * 10 + col]?.points ?? null} width={stageWidth} height={stageHeight} zIndex={2} />
       <SquarePickLayer mode="simple" quadOf={(col, row) => geometry.segments[row * 10 + col]?.points ?? null} width={stageWidth} height={stageHeight} zIndex={2} />
       {/* Above the lane lines, below every miniature. */}

@@ -3,7 +3,7 @@
 // Movement or Next turn — HP, tokens, positions, tiles, dice, the turn itself,
 // everything — up to 5 times in a row. One full snapshot per step
 // (engine/snapshots.js `takeFullSnapshot`), newest last, in `rewind_points`.
-import { all, one, run } from './db.js';
+import { all, one, run, writeMany } from './db.js';
 import { serialized } from './combatState.js';
 import { restoreFullSnapshot, takeFullSnapshot } from './engine/snapshots.js';
 
@@ -32,8 +32,11 @@ export const rewindMark = (fightId) => (fightId == null ? null : takeFullSnapsho
 export async function keepRewindMark(fightId, label, snap) {
   if (fightId == null || !snap) return;
   await serialized(async () => {
-    await run('INSERT INTO rewind_points (fight_id, label, data) VALUES (?, ?, ?)', [fightId, String(label).slice(0, 120), JSON.stringify(snap)]);
-    await run('DELETE FROM rewind_points WHERE fight_id = ? AND id NOT IN (SELECT id FROM rewind_points WHERE fight_id = ? ORDER BY id DESC LIMIT ?)', [fightId, fightId, REWIND_LIMIT]);
+    // Saved and pruned in one trip (the speed work).
+    await writeMany([
+      ['INSERT INTO rewind_points (fight_id, label, data) VALUES (?, ?, ?)', [fightId, String(label).slice(0, 120), JSON.stringify(snap)]],
+      ['DELETE FROM rewind_points WHERE fight_id = ? AND id NOT IN (SELECT id FROM rewind_points WHERE fight_id = ? ORDER BY id DESC LIMIT ?)', [fightId, fightId, REWIND_LIMIT]],
+    ]);
   })();
 }
 

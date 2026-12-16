@@ -22,6 +22,7 @@ import { stanceOfBuild } from '../client/src/lib/patd/build.js';
 import { actionUsable, atZero, isSuperMove, superKey, superPair, superTurnKey, superUsable, turnContext } from '../client/src/lib/patd/engine/turn.js';
 import { WEIGHT_BY_KEY } from '../client/src/lib/cinematicWeight.js';
 import { loadRuntime } from './engine/runtimeStore.js';
+import { parseRuntime } from '../client/src/lib/patd/engine/runtime.js';
 import { spendPrefs } from '../client/src/lib/patd/engine/damage.js';
 
 const KEEP = 300;
@@ -43,8 +44,8 @@ export const actingOn = (row) => {
 
 // Saves a board and tells everyone.
 export async function saveBoard(rollId, data, emit) {
-  await run('UPDATE dice_marks SET data = ? WHERE roll_id = ?', [JSON.stringify(data), rollId]);
-  const row = await one('SELECT * FROM dice_marks WHERE roll_id = ?', [rollId]);
+  // One trip: the write hands the row back (RETURNING) — the speed work.
+  const row = await one('UPDATE dice_marks SET data = ? WHERE roll_id = ? RETURNING *', [JSON.stringify(data), rollId]);
   if (row) emit?.('dice:marks', shape(row));
 }
 
@@ -209,9 +210,15 @@ export async function availableState(row, data) {
 // board's fighter's side — for an Action's conditions — and the fight's usage
 // counters, for its limits. → { fight, ctx, usage, me } | null
 export async function turnStateOf(row) {
-  const me = await one('SELECT * FROM combatants WHERE id = ?', [actingOn(row).combatantId]);
-  const fight = me ? await one('SELECT * FROM fights WHERE scene_id = ? AND mode = ?', [me.scene_id, me.mode]) : null;
-  if (!fight) return null;
+  // The fighter, their fight and its Scene's weights in one parallel wave; the
+  // runtime rides on the fight row (the speed work: four trips in a row before).
+  const id = actingOn(row).combatantId;
+  const [me, fight, scene] = await Promise.all([
+    one('SELECT * FROM combatants WHERE id = ?', [id]),
+    one('SELECT f.* FROM fights f JOIN combatants c ON c.scene_id = f.scene_id AND c.mode = f.mode WHERE c.id = ?', [id]),
+    one('SELECT s.combat_weight, s.simple_weight FROM scenes s JOIN combatants c ON c.scene_id = s.id WHERE c.id = ?', [id]),
+  ]);
+  if (!me || !fight) return null;
   let order = [];
   try {
     order = JSON.parse(fight.turn_order || '[]');
@@ -222,10 +229,9 @@ export async function turnStateOf(row) {
   const allies = JSON.parse(fight.allies || '[]');
   const renegades = JSON.parse(fight.renegades || '[]');
   const sideOf = (id) => (allies.includes(id) ? 'allies' : renegades.includes(id) ? 'renegades' : 'enemies');
-  const rt = await loadRuntime(fight.id);
+  const rt = parseRuntime(fight.runtime);
   const ctx = turnContext({ actorId: me.id, actorSide: sideOf(me.id), activeId, activeSide: activeId != null ? sideOf(activeId) : null, tokens: shapeFightState(me).tokens });
   // The side's Super Move limit per Round, from the Scene's Cinematic Weight (phase I).
-  const scene = await one('SELECT combat_weight, simple_weight FROM scenes WHERE id = ?', [fight.scene_id]);
   const weight = WEIGHT_BY_KEY[fight.mode === 'simple' ? scene?.simple_weight : scene?.combat_weight] ?? WEIGHT_BY_KEY.middle;
   return { fight, ctx, usage: rt.usage ?? {}, me, activeId, rt, side: sideOf(me.id), superLimit: weight.supers ?? 1 };
 }
@@ -374,8 +380,9 @@ export function registerDiceMarkHandlers({ on: onRaw, socket, io, triggers = nul
     const row = await editableRoll(rollId);
     if (!row || !triggers) return;
     // Not during Early or Late Movement (phase D): everyone moves first.
-    const c = await one('SELECT scene_id, mode FROM combatants WHERE id = ?', [row.combatant_id]);
-    const fight = c ? await one('SELECT id, movement_phase FROM fights WHERE scene_id = ? AND mode = ?', [c.scene_id, c.mode]) : null;
+    // The fight of this fighter, in one read (the speed work).
+    const fight = await one('SELECT f.id, f.movement_phase, f.scene_id AS scene_id, f.mode AS mode FROM fights f JOIN combatants c ON c.scene_id = f.scene_id AND c.mode = f.mode WHERE c.id = ?', [row.combatant_id]);
+    const c = fight ? { scene_id: fight.scene_id, mode: fight.mode } : null;
     if (fight?.movement_phase) return refuse(row.roll_id, 'wait until everyone has finished moving');
     // **The Interrupt lock (decided):** only the interrupter's own board
     // commits while it is up — and committing it drops the lock at once.
@@ -395,8 +402,9 @@ export function registerDiceMarkHandlers({ on: onRaw, socket, io, triggers = nul
     if (!row || !triggers) return;
     const data = readData(row);
     if (!data.interrupted) return;
-    const c = await one('SELECT scene_id, mode FROM combatants WHERE id = ?', [row.combatant_id]);
-    const fight = c ? await one('SELECT id, scene_id, mode FROM fights WHERE scene_id = ? AND mode = ?', [c.scene_id, c.mode]) : null;
+    // The fight of this fighter, in one read (the speed work).
+    const fight = await one('SELECT f.id, f.scene_id, f.mode, f.scene_id AS scene_id, f.mode AS mode FROM fights f JOIN combatants c ON c.scene_id = f.scene_id AND c.mode = f.mode WHERE c.id = ?', [row.combatant_id]);
+    const c = fight ? { scene_id: fight.scene_id, mode: fight.mode } : null;
     if (fight && activeInterrupt(fight.id)) return refuse(row.roll_id, 'wait — the Interrupt is not over yet');
     const kept = new Set((Array.isArray(keep) ? keep : []).map(String));
     const queuedBefore = (data.placements ?? []).filter((p) => !p.committed);
