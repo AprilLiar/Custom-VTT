@@ -10,8 +10,11 @@ import { initTheme } from './lib/theme.js';
 // return branch in App.jsx's Shell) can never unmount it and kill the music.
 import './lib/audioEngine.js';
 import './index.css';
+import { installTruncateTips } from './lib/truncateTips.js';
 
 initTheme();
+// Cut-off names show in full on hover and long-press (sweep Q14).
+installTruncateTips();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

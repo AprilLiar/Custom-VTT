@@ -530,8 +530,10 @@ export function MapTilePalette({ mode, left = 0, role, lockOnly = false }) {
     // palette and its info hang beside it, centred on it.
     <div
       ref={boxRef}
-      className="absolute top-1/2 -translate-y-1/2"
-      style={{ left: left + 12, zIndex: 1000, marginLeft: 'var(--safe-left)' }}
+      className="absolute -translate-y-1/2"
+      // Centred, or under the turn order when that reaches lower (sweep Q3):
+      // room for the Borders button above it.
+      style={{ left: left + 12, top: 'max(50%, calc(var(--fight-rail-bottom, 0px) + 84px))', zIndex: 1000, marginLeft: 'var(--safe-left)' }}
     >
       <button
         type="button"

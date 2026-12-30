@@ -142,7 +142,7 @@ export default function ScenePicturesEditor({ ownerType, ownerId, canEdit = fals
                   aria-pressed={Boolean(picture.is_token)}
                   aria-label={picture.is_token ? `${picture.name || 'This picture'} is the combat token — tap to stop using it` : `Use ${picture.name || 'this picture'} as the combat token`}
                   title={picture.is_token ? 'The combat token — tap to go back to the token picture or portrait' : 'Use as the combat token'}
-                  className={`absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 shadow ${
+                  className={`tap-target absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 shadow ${
                     picture.is_token ? 'border-brand-400 bg-brand-600 text-white' : 'border-zinc-500 bg-zinc-900/80 text-transparent hover:border-brand-400 hover:text-brand-300'
                   }`}
                 >
@@ -164,7 +164,7 @@ export default function ScenePicturesEditor({ ownerType, ownerId, canEdit = fals
                 <button
                   type="button"
                   onClick={() => remove(picture)}
-                  className="w-full text-[10px] font-bold uppercase tracking-wide text-red-500 hover:text-red-400"
+                  className="tap-target relative w-full text-[10px] font-bold uppercase tracking-wide text-red-500 hover:text-red-400"
                 >
                   Delete
                 </button>

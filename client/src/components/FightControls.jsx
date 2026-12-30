@@ -300,13 +300,30 @@ export function InitiativeRail({ mode, fight, fighters, role, left = 12, onEditS
   // While a square is being picked (phase D) the rail fades and lets taps
   // through to the map under it.
   const picking = useSquarePick();
+  // **The map tools sit under the rail (sweep Q3):** its bottom edge, for the
+  // Map tiles / Borders column (MapTiles.jsx reads --fight-rail-bottom).
+  const railRef = useRef(null);
+  useEffect(() => {
+    const el = railRef.current;
+    if (inline || !el || typeof ResizeObserver === 'undefined') return undefined;
+    const root = document.documentElement;
+    const put = () => root.style.setProperty('--fight-rail-bottom', `${el.offsetTop + el.offsetHeight}px`);
+    put();
+    const ro = new ResizeObserver(put);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty('--fight-rail-bottom');
+    };
+  }, [inline]);
   return (
     <>
     {ending && <EndFightDialog mode={mode} fight={fight} byCombatant={byCombatant} onClose={() => setEnding(false)} />}
     <div
+      ref={railRef}
       className={`${inline ? 'relative max-h-[40dvh] w-full' : 'absolute top-16 w-48'} flex flex-col panel-cut-sm border border-zinc-700 bg-zinc-950/85 shadow-xl backdrop-blur transition-opacity ${picking ? 'pointer-events-none opacity-20' : ''}`}
-      // Stops above the bottom-left dock, so on a short screen the two never overlap.
-      style={inline ? undefined : { left, zIndex: 900, maxHeight: 'calc(100% - 140px)', minHeight: 120, marginTop: 'var(--safe-top)', marginLeft: 'var(--safe-left)' }}
+      // Stops above the map tools and the bottom-left dock, so on a short screen nothing overlaps.
+      style={inline ? undefined : { left, zIndex: 900, maxHeight: 'calc(100% - 280px)', minHeight: 120, marginTop: 'var(--safe-top)', marginLeft: 'var(--safe-left)' }}
     >
       <div className="flex items-center justify-between border-b border-zinc-800 px-2 py-1.5">
         <span className="font-display text-xs font-bold uppercase tracking-wide text-zinc-200">Round {fight.round}</span>
@@ -843,7 +860,9 @@ export function ActionButton({ fight, mode, controls = () => false, inline = fal
   if (open) return <DiceBoard payload={current.payload} canEdit onClose={() => setOpen(false)} />;
   if (pick || fight?.interrupt?.active) return null;
   const name = current.payload.fighter?.name ?? '';
-  const shape = 'pointer-events-auto flex min-h-11 items-center gap-1.5 panel-cut-sm border px-4 font-display text-xs font-bold uppercase tracking-wide shadow-lg backdrop-blur';
+  // In the phone footer (`inline`) the two share a narrow row: less padding,
+  // and the Action button's icon goes, so "Action" itself fits (sweep Q9).
+  const shape = `pointer-events-auto flex min-h-11 items-center gap-1.5 panel-cut-sm border ${inline ? 'px-2' : 'px-4'} font-display text-xs font-bold uppercase tracking-wide shadow-lg backdrop-blur`;
   return (
     <div
       className={inline ? 'flex min-w-0 items-center gap-1.5' : 'pointer-events-none fixed left-1/2 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-end gap-2'}
@@ -856,8 +875,12 @@ export function ActionButton({ fight, mode, controls = () => false, inline = fal
         title={`${name || 'Your'} turn: open the Actions`}
         className={`${shape} min-w-0 border-lime-400 bg-lime-500/25 text-lime-100 hover:bg-lime-500/40`}
       >
-        <Swords size={14} className="shrink-0" aria-hidden />
-        <span className="truncate">Action · {name}</span>
+        <Swords size={14} className={`shrink-0 ${inline ? 'hidden sm:block' : ''}`} aria-hidden />
+        {/* A phone just says "Action" (sweep Q9): the name cut it to "A.". */}
+        <span className="truncate">
+          <span className="sm:hidden">Action</span>
+          <span className="hidden sm:inline">Action · {name}</span>
+        </span>
       </button>
       {/* **End Turn (play feedback 8):** beside Action, only on your own turn, asked first. */}
       <div className="relative shrink-0">
@@ -1052,7 +1075,15 @@ export function InterruptLock({ fight, mode, fighters = [], role, controls = () 
 export function MovementPhaseBar({ mode, fight, fighters, role, controls = () => false }) {
   const pick = useSquarePick();
   const phase = fight?.movement_phase;
+  // The 20 s each waiting mover has before they are Done (sweep Q1).
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!phase) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [phase]);
   if (!phase || pick) return null;
+  const secondsLeft = (id) => (phase.idle?.[id] ? Math.max(0, Math.ceil((phase.idle[id] - now) / 1000)) : null);
   const byId = new Map(fighters.map((f) => [f.combatantId, f]));
   const waiting = phase.waiting.map((id) => byId.get(id)).filter(Boolean);
   const mine = waiting.filter((f) => role === 'gm' || (f.characterId != null && controls(f.characterId)));
@@ -1064,7 +1095,10 @@ export function MovementPhaseBar({ mode, fight, fighters, role, controls = () =>
         <ul className="mt-1 space-y-1">
           {mine.map((f) => (
             <li key={f.combatantId} className="flex items-center gap-1.5">
-              <span className="min-w-0 flex-1 truncate text-xs text-zinc-200">{f.name}</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-zinc-200" title={f.name}>
+                {f.name}
+                {secondsLeft(f.combatantId) != null && <span className="ml-1 font-mono text-[10px] text-zinc-500" title="Done automatically when this runs out; moving restarts it">{secondsLeft(f.combatantId)}s</span>}
+              </span>
               <button type="button" onClick={() => startFreeMove({ combatantId: f.combatantId, name: f.name, inPhase: true })} className="min-h-9 panel-cut-sm border border-sky-400 bg-sky-500/20 px-3 font-display text-xs font-bold uppercase text-sky-100">
                 Move
               </button>

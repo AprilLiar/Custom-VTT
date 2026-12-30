@@ -2867,6 +2867,8 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
       const out = !f.square || atZero(f.hp);
       // Dizzy (book p.62): no Actions, Reactive ones included, until the turn ends.
       if (f.dizzy) continue;
+      // Already reacted to this active Action (book: one per character per active Action).
+      if (reactedAlready(env.rt, f.id)) continue;
       const t = turnActions(f.derived, f.stance, idx);
       // No Stance (Dizzy, 1e patch review): no Unique Actions — Basic only.
       const ids = [...t.basic, ...(f.stanceLost ? [] : t.personal.flatMap((g) => g.ids))].filter((id) => !out || idx.get(id)?.usableWhileTakenOut);
@@ -2886,6 +2888,11 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
     }
     return offers;
   }
+  // Has this fighter used their Reactive Action on the current active Action?
+  const reactedAlready = (rt, id) => {
+    const at = fighterRt(rt, id).flags.reactedAt;
+    return at != null && at === (rt.activeActionSeq ?? 0);
+  };
   // The fight's active fighter (from its turn order).
   const activeOf = (fightRow) => {
     try {
@@ -2957,6 +2964,10 @@ export function createTriggerEngine({ io, postCard, emitStageUpdated }) {
     },
     interruptOffers(fightRow) {
       return reactionOffers(fightRow, activeOf(fightRow));
+    },
+    async reactedAlready(fightRow, combatantId) {
+      const { env } = await envFor(fightRow);
+      return reactedAlready(env.rt, combatantId);
     },
     // Commit the placed Actions of a turn board, in order (phase B). An Action
     // resolving ends every take-back of Free Movement in that fight.

@@ -411,6 +411,11 @@ export function createActionRunner(kit) {
     const firstAction = !(frt.flags.actions > 0);
     // "Until your next Action" temporaries made before this one end after it.
     env.rt.actionSeq = (env.rt.actionSeq ?? 0) + 1;
+    // **One Reactive Action per character per active Action (book; sweep Q2).**
+    // The active fighter's Actions count up; a reaction is stamped with the
+    // count it answered (per-turn flags: a new turn starts clean).
+    if (data.reaction) fighterRt(env.rt, payer.id).flags.reactedAt = env.rt.activeActionSeq ?? 0;
+    else if (!placement.free) env.rt.activeActionSeq = (env.rt.activeActionSeq ?? 0) + 1;
     // A Super Move triggers no "before / after an Action" Abilities
     // (`triggersAbilities: false` — phase I); its hits still do.
     const isSuper = placement.kind === 'super';

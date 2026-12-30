@@ -1467,7 +1467,7 @@ async function run(node, scope, ctx) {
         if (amount === 'all') {
           await discardHeld(world, f, keys, total, scope.self);
           scope.history.tokensDiscarded = (scope.history.tokensDiscarded ?? 0) + total;
-          ctx.log(`${f.name} discards ${total} token${total === 1 ? '' : 's'}`);
+          if (total > 0) ctx.log(`${f.name} discards ${total} token${total === 1 ? '' : 's'}`);
           await ctx.emit?.('self.tokens_discarded_by_action_or_ability', f, { amount: total, isCostPayment: false });
           continue;
         }
@@ -1585,7 +1585,8 @@ async function run(node, scope, ctx) {
         if (!(n > 0)) continue;
         const healed = await world.heal(f, n);
         if (scope.cap?.metric === 'hp_healed') ctx.usage[scope.cap.key] = (ctx.usage[scope.cap.key] ?? 0) + (Number(healed ?? n) || 0);
-        ctx.log(`${f.name} heals ${healed ?? n}`);
+        // Nothing healed (already at full): no "heals 0" line (sweep Q4).
+        if ((healed ?? n) > 0) ctx.log(`${f.name} heals ${healed ?? n}`);
       }
       return;
     }

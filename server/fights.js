@@ -50,6 +50,11 @@ export const windowOf = (row) => {
   }
 };
 
+// How long a waiting mover may sit idle before they are Done (sweep Q18).
+export const MOVE_IDLE_MS = Number(process.env.DOGFIGHT_MOVE_IDLE_MS) || 20000;
+const phaseTimers = new Map();
+let idleRearmed = false;
+
 // The fight's movement phase (phase D): { kind: 'early' | 'late', activeId, waiting: [combatantId] } | null.
 export const phaseOf = (row) => {
   try {
@@ -617,10 +622,99 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
   // start is done: everyone but the active fighter who holds Speed. Late
   // Movement, on End turn: everyone who holds Speed. Each moves or taps Done;
   // the GM can skip; nobody holding Speed means no phase.
-  const setPhase = (fight, phase) => {
+  // **Idle movers (decided, sweep Q1/Q18/Q19):** each fighter still waiting
+  // has `idle[id]`, a deadline 20 s out; any Free Movement they make (or the
+  // picker opening) moves it out again; past it they are Done — NPCs too.
+  const setPhase = async (fight, phase) => {
+    if (phase) {
+      const now = Date.now();
+      const idle = {};
+      for (const id of phase.waiting) idle[id] = phase.idle?.[id] ?? now + MOVE_IDLE_MS;
+      phase = { ...phase, idle };
+    }
     fight.movement_phase = phase ? JSON.stringify(phase) : null;
-    return run('UPDATE fights SET movement_phase = ? WHERE id = ?', [fight.movement_phase, fight.id]);
+    await run('UPDATE fights SET movement_phase = ? WHERE id = ?', [fight.movement_phase, fight.id]);
+    armIdle(fight.id, phase);
   };
+  const armIdle = (fightId, phase) => {
+    clearTimeout(phaseTimers.get(fightId));
+    phaseTimers.delete(fightId);
+    if (!phase?.waiting?.length) return;
+    const next = Math.min(...phase.waiting.map((id) => phase.idle?.[id] ?? Infinity));
+    if (!Number.isFinite(next)) return;
+    const t = setTimeout(() => expireIdle(fightId).catch((err) => console.error('error expiring idle movers:', err)), Math.max(0, next - Date.now()) + 50);
+    t.unref?.();
+    phaseTimers.set(fightId, t);
+  };
+  // Done for them: the ones past their deadline (`ids`: these instead — the
+  // ones with nowhere to go).
+  const markDone = async (fight, phase, ids) => {
+    const gone = new Set(ids);
+    for (const id of gone) {
+      triggers?.endFreeMoves?.({ ...fight }, id);
+      emitAll?.('pick:clear', { id: `move:${id}` });
+    }
+    const waiting = phase.waiting.filter((id) => !gone.has(id));
+    if (waiting.length) {
+      await setPhase(fight, { ...phase, waiting });
+      return emitStageUpdated();
+    }
+    return finishPhase(fight);
+  };
+  const expireIdle = serialized(async (fightId) => {
+    const fight = await one('SELECT * FROM fights WHERE id = ?', [fightId]);
+    const phase = phaseOf(fight);
+    if (!phase) return;
+    const now = Date.now();
+    const late = phase.waiting.filter((id) => (phase.idle?.[id] ?? Infinity) <= now + 100);
+    if (!late.length) return armIdle(fightId, phase);
+    await markDone(fight, phase, late);
+  });
+  // A waiting mover did something: their 20 s start again.
+  const touchIdle = serialized(async ({ fightId, combatantId }) => {
+    const fight = await one('SELECT * FROM fights WHERE id = ?', [fightId]);
+    const phase = phaseOf(fight);
+    if (!phase?.waiting.includes(combatantId)) return;
+    await setPhase(fight, { ...phase, idle: { ...phase.idle, [combatantId]: Date.now() + MOVE_IDLE_MS } });
+    await emitStageUpdated();
+  });
+  // Nowhere to go (no square their Speed reaches, no ally to swap with):
+  // Done at once. Runs after the phase's "start of any movement phase"
+  // rules (they may hand out Speed), and outside the write queue.
+  const pruneStuck = async (fightId) => {
+    if (!triggers?.freeReach) return;
+    const fight = await one('SELECT * FROM fights WHERE id = ?', [fightId]);
+    const phase = phaseOf(fight);
+    if (!phase) return;
+    const stuck = [];
+    for (const id of phase.waiting) {
+      const r = await triggers.freeReach({ ...fight }, id);
+      if (!(r?.options?.length) && !(r?.swaps?.length)) stuck.push(id);
+    }
+    if (!stuck.length) return;
+    await serialized(async () => {
+      const now = await one('SELECT * FROM fights WHERE id = ?', [fightId]);
+      const p = phaseOf(now);
+      if (!p || p.kind !== phase.kind || p.activeId !== phase.activeId) return;
+      const still = stuck.filter((id) => p.waiting.includes(id));
+      if (still.length) await markDone(now, p, still);
+    })();
+  };
+  const startPhase = (fight, kind, activeId) => {
+    const done = triggers?.movementPhase?.({ ...fight }, kind, activeId);
+    Promise.resolve(done)
+      .then(() => pruneStuck(fight.id))
+      .catch((err) => console.error('error checking who can move:', err));
+  };
+  // A phase left open across a restart gets its timer back.
+  if (!idleRearmed) {
+    idleRearmed = true;
+    all('SELECT id, movement_phase FROM fights WHERE movement_phase IS NOT NULL')
+      .then((rows) => {
+        for (const r of rows) if (!phaseTimers.has(r.id)) armIdle(r.id, phaseOf(r));
+      })
+      .catch(() => {});
+  }
   const speedHolders = async (fight, exceptId = null) => {
     const ids = [...parseIds(fight.allies), ...parseIds(fight.enemies), ...parseIds(fight.renegades)].filter((id) => id !== exceptId);
     if (!ids.length) return [];
@@ -643,7 +737,7 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
       return;
     }
     await setPhase(fight, { kind: 'early', activeId, waiting });
-    triggers?.movementPhase?.({ ...fight }, 'early', activeId);
+    startPhase(fight, 'early', activeId);
     await emitStageUpdated();
   });
   const finishPhase = async (fight) => {
@@ -726,7 +820,7 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
     const waiting = (await contestOfScene(fight.scene_id)) ? [] : await speedHolders(fight);
     if (waiting.length) {
       await setPhase(fight, { kind: 'late', activeId: board.combatant_id, waiting });
-      triggers?.movementPhase?.({ ...fight }, 'late', board.combatant_id);
+      startPhase(fight, 'late', board.combatant_id);
       await emitStageUpdated();
       return;
     }
@@ -769,6 +863,7 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
     try {
       const { c, fight } = await fightOfCombatant(payload?.combatantId);
       if (!c || !mayControl(c) || !triggers || !(await freeMoveOk(fight, c))) return ack({ error: 'not now' });
+      touchIdle({ fightId: fight.id, combatantId: c.id });
       const reach = await triggers.freeReach({ ...fight }, c.id);
       // Shown to everyone too (batch 3: a shared player monitor), view-only.
       emitAll?.('pick:view', { id: `move:${c.id}`, kind: 'move', mode: reach.mode, sceneId: fight.scene_id, title: 'Free Movement', options: (reach.options ?? []).map((o) => ({ id: o.id, col: o.col, row: o.row })) });
@@ -782,6 +877,7 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
     const { c, fight } = await fightOfCombatant(combatantId);
     if (!c || !mayControl(c) || !triggers || !(await freeMoveOk(fight, c))) return;
     if (!Number.isInteger(to?.col) || !Number.isInteger(to?.row)) return;
+    touchIdle({ fightId: fight.id, combatantId: c.id });
     triggers.freeMove({ ...fight }, c.id, { col: to.col, row: to.row }).then((r) => socket.emit('move:result', { combatantId: c.id, ...r }));
   });
   // Free Movement closed on the mover's screen: everyone else's view of it goes.
@@ -794,6 +890,7 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
     try {
       const { c, fight } = await fightOfCombatant(payload?.combatantId);
       if (!c || !mayControl(c) || !triggers?.undoFreeMove) return reply({ error: 'not now' });
+      touchIdle({ fightId: fight.id, combatantId: c.id });
       const r = await triggers.undoFreeMove({ ...fight }, c.id);
       socket.emit('move:result', { combatantId: c.id, ...r });
       reply(r);
@@ -805,6 +902,7 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
   on('move:swap', async ({ combatantId, allyId } = {}) => {
     const { c, fight } = await fightOfCombatant(combatantId);
     if (!c || !mayControl(c) || !triggers || !(await freeMoveOk(fight, c))) return;
+    touchIdle({ fightId: fight.id, combatantId: c.id });
     triggers.freeSwap({ ...fight }, c.id, Number(allyId)).then((r) => socket.emit('move:result', { combatantId: c.id, ...r }));
   });
   // **The Action button (decided, batch 5):** the turn board of whoever's turn
@@ -858,6 +956,7 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
       const { c, fight } = await fightOfCombatant(payload?.combatantId);
       const to = handTarget(payload);
       if (!c || !mayControl(c) || !triggers || !to) return ack({ error: 'not in a fight' });
+      touchIdle({ fightId: fight.id, combatantId: c.id });
       ack(await triggers.handCost({ ...fight }, c.id, to));
     } catch (err) {
       console.error('error handling move:hand_cost:', err);
@@ -878,6 +977,7 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
       const tokens = shapeFightState(c).tokens;
       if (cost == null) return reply({ error: 'no way there' });
       if ((tokens.speed ?? 0) < cost) return reply({ error: `needs ${cost} Speed` });
+      touchIdle({ fightId: fight.id, combatantId: c.id });
       const r = await triggers.freeMove({ ...fight }, c.id, to);
       if (!r || r.error) return reply({ error: r?.error ?? 'could not move' });
       reply({ ok: true, moved: true, cost: r.cost, square: r.square });
@@ -918,6 +1018,7 @@ export function registerFightHandlers({ on: onRaw, socket, emitStageUpdated, pos
       const { c, fight } = await fightOfCombatant(payload?.combatantId);
       if (!c || !fight || !mayControl(c) || !triggers?.interruptOffers) return ack({ error: 'no Interrupt now' });
       const offer = (await triggers.interruptOffers({ ...fight }))[c.id];
+      if (!offer && (await triggers.reactedAlready?.({ ...fight }, c.id))) return ack({ error: 'one Reactive Action per active Action — wait for the next one' });
       if (!offer) return ack({ error: 'nothing to interrupt with now' });
       // **The Interrupt lock (decided):** never into a resolving Action — then
       // it waits for the stack to finish (wireInterrupts opens it).

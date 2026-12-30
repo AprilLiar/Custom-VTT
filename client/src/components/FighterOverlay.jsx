@@ -53,7 +53,7 @@ function CountedIcon({ tokenKey, count, size, dim = false, active = false, onCli
       disabled={onClick ? disabled : undefined}
       title={title ?? def?.name}
       className={`relative flex shrink-0 items-center justify-center rounded-md border bg-zinc-950/85 ${
-        onClick ? 'pointer-events-auto' : ''
+        onClick ? 'pointer-events-auto tap-target' : ''
       } ${
         active ? 'border-yellow-400' : 'border-zinc-700'
       } ${dim ? 'opacity-50' : ''}`}

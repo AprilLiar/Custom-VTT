@@ -3533,7 +3533,7 @@ io.on('connection', (socket) => {
     if (target < 2 || target > 20) return;
     // Every Counter belongs to a character now. Standalone counters lived in
     // the Combat Arena, which the pivot removed; any already in the database
-    // are kept untouched, but nothing shows them, so none are made.
+    // are deleted at boot (server/db.js), and none are made.
     if (characterId == null) return;
     const character = await getCharacter(characterId);
     if (!character) return;

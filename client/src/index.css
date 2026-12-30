@@ -84,6 +84,22 @@ option {
 }
 
 @layer components {
+  /* **A bigger tap area that looks the same (decided, sweep Q20):** on a
+     touch screen a small control gets an invisible hit area of at least
+     32px, centred on it. The control must already be positioned (relative
+     or absolute) and must not clip its overflow. */
+  @media (pointer: coarse) {
+    .tap-target::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 32px);
+      height: max(100%, 32px);
+      transform: translate(-50%, -50%);
+    }
+  }
+
   /* "Arena" backdrop: near-black with a dim red glow — used on full-page
      shells instead of a flat bg-zinc-950. */
   .bg-arena {

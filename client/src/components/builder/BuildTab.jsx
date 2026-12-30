@@ -496,11 +496,17 @@ function Warnings({ derived }) {
   const skillsOn = useSkillsEnabled();
   const warnings = skillsOn ? derived.warnings : derived.warnings.filter((w) => !isSkillWarning(w));
   if (!warnings.length) return null;
+  // Folded to a count (sweep Q10): a tap opens the list.
   return (
-    <ul className="space-y-0.5 panel-cut-sm border border-amber-600/50 bg-amber-950/30 px-2 py-1.5 text-[11px] text-amber-200">
-      {warnings.map((w) => (
-        <li key={w}>⚠ {w}</li>
-      ))}
-    </ul>
+    <details className="panel-cut-sm border border-amber-600/50 bg-amber-950/30 px-2 py-1.5 text-[11px] text-amber-200">
+      <summary className="cursor-pointer select-none font-semibold">
+        ⚠ {warnings.length} build warning{warnings.length === 1 ? '' : 's'}
+      </summary>
+      <ul className="mt-1 space-y-0.5">
+        {warnings.map((w) => (
+          <li key={w}>⚠ {w}</li>
+        ))}
+      </ul>
+    </details>
   );
 }

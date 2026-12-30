@@ -69,14 +69,23 @@ export default function CharacterHeader({ character }) {
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={pick} />
       {dialog}
       <div className="min-w-0 flex-1">
+        {/* The emoji button sits right after the name (sweep Q15): the input
+            is as wide as its text — an invisible copy of the name sizes it. */}
         <div className="flex items-center gap-1">
-          <input
-            ref={nameRef}
-            value={name}
-            onChange={(e) => onNameChange(e.target.value)}
-            className="min-w-0 flex-1 panel-cut-sm border border-transparent bg-transparent px-2 py-1 font-display text-3xl font-bold uppercase tracking-wide text-zinc-100 outline-none hover:border-zinc-700 focus:border-brand-500"
-          />
-          <EmojiPicker inputRef={nameRef} value={name} onChange={onNameChange} className="h-9" />
+          <div className="inline-grid min-w-0 max-w-full">
+            <span aria-hidden className="invisible col-start-1 row-start-1 whitespace-pre border border-transparent px-2 py-1 font-display text-3xl font-bold uppercase tracking-wide">
+              {`${name || ' '} `}
+            </span>
+            <input
+              ref={nameRef}
+              value={name}
+              onChange={(e) => onNameChange(e.target.value)}
+              aria-label="Name"
+              size={1}
+              className="col-start-1 row-start-1 w-full min-w-[4ch] panel-cut-sm border border-transparent bg-transparent px-2 py-1 font-display text-3xl font-bold uppercase tracking-wide text-zinc-100 outline-none hover:border-zinc-700 focus:border-brand-500"
+            />
+          </div>
+          <EmojiPicker inputRef={nameRef} value={name} onChange={onNameChange} className="h-9 shrink-0" align="auto" />
         </div>
         {character.character_type === 'npc' && (
           <span className="ml-2 panel-cut-sm bg-purple-600/30 px-1.5 text-xs font-bold uppercase text-purple-300">

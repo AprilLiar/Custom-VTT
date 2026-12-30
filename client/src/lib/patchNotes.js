@@ -3,6 +3,6 @@
 // package.json versions — a test checks they match) and rewrite `note` as ONE
 // sentence on every push to main.
 export const PATCH = {
-  version: '0.3.20',
-  note: "Two outdated playtest scripts now match the current picture and Power rules (no change to the game itself).",
+  version: '0.3.21',
+  note: "Movement phases no longer wait on idle or stuck movers, one Reactive Action per active Action, and layout fixes from the full sweep.",
 };

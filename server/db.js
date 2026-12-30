@@ -1360,6 +1360,12 @@ export async function initDb() {
       UNIQUE(counter_id, pip_index)
     )
   `);
+  // **The pre-pivot standalone Counters are gone (decided, sweep Q13):** made
+  // by the removed Combat Arena (character_id NULL), shown by nothing, and no
+  // longer made (index.js refuses them) — so this empties them once and is a
+  // no-op from then on. Their Gates first (FK cascades may be off here).
+  ddl('DELETE FROM counter_gates WHERE counter_id IN (SELECT id FROM counters WHERE character_id IS NULL)');
+  ddl('DELETE FROM counters WHERE character_id IS NULL');
 
   // ---------------------------------------------------------------- Panic at the Dojo
   //

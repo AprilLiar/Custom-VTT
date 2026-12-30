@@ -39,7 +39,7 @@ function MoveToFolderDialog({ character, folders, onClose }) {
               : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
           }`}
         >
-          🏠 All Characters
+          🏠 Unfiled
         </button>
         {flat.map(({ folder, depth, path }) => (
           <button
@@ -284,7 +284,7 @@ export default function CharacterList() {
           onClick={() => setMobileFoldersOpen(true)}
           className="mb-4 flex min-h-11 w-full items-center gap-2 panel-cut-sm border border-zinc-700 bg-zinc-900 px-3 text-left text-sm font-semibold text-zinc-300 hover:bg-zinc-800 md:hidden"
         >
-          📁 {currentFolder == null ? 'All Characters' : folderPath(currentFolder, folders)}
+          📁 {currentFolder == null ? 'Unfiled' : folderPath(currentFolder, folders)}
           <span className="ml-auto text-xs text-zinc-500">Change…</span>
         </button>
       )}
@@ -304,7 +304,7 @@ export default function CharacterList() {
             onRename={(folderId, name) => socket.emit('character_folder:rename', { folderId, name })}
             onDelete={(folderId) => socket.emit('character_folder:delete', { folderId })}
             onDropOnFolder={onDropOnFolder}
-            rootLabel="All Characters"
+            rootLabel="Unfiled"
             nounLabel="folder"
           />
         </DialogShell>
@@ -333,7 +333,7 @@ export default function CharacterList() {
               }
               onDelete={(folderId) => socket.emit('character_folder:delete', { folderId })}
               onDropOnFolder={onDropOnFolder}
-              rootLabel="All Characters"
+              rootLabel="Unfiled"
               nounLabel="folder"
             />
           </aside>

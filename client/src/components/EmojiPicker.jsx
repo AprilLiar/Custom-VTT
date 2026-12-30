@@ -50,7 +50,16 @@ export function EmojiGrid({ onPick }) {
 // `inputRef` (the <input>), `value`, `onChange(next)`.
 export default function EmojiPicker({ inputRef, value, onChange, maxLength = 120, className = '', align = 'right' }) {
   const [open, setOpen] = useState(false);
+  // `align="auto"`: open toward whichever side has room for the grid.
+  const [side, setSide] = useState(align === 'left' ? 'left' : 'right');
   const box = useRef(null);
+  const toggle = () => {
+    if (!open && align === 'auto' && box.current) {
+      const r = box.current.getBoundingClientRect();
+      setSide(r.left + 300 > window.innerWidth ? 'right' : 'left');
+    }
+    setOpen((v) => !v);
+  };
   useEffect(() => {
     if (!open) return undefined;
     const away = (e) => box.current && !box.current.contains(e.target) && setOpen(false);
@@ -67,7 +76,7 @@ export default function EmojiPicker({ inputRef, value, onChange, maxLength = 120
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
         aria-pressed={open}
         aria-label="Emoji"
         title="Add an emoji"
@@ -78,7 +87,7 @@ export default function EmojiPicker({ inputRef, value, onChange, maxLength = 120
         <Smile size={15} aria-hidden />
       </button>
       {open && (
-        <div className={`absolute top-full z-[4100] mt-1 ${align === 'left' ? 'left-0' : 'right-0'}`}>
+        <div className={`absolute top-full z-[4100] mt-1 ${side === 'left' ? 'left-0' : 'right-0'}`}>
           <EmojiGrid onPick={(e) => onChange(insertAt(inputRef.current, value, e, maxLength))} />
         </div>
       )}

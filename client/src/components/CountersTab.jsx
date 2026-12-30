@@ -39,16 +39,20 @@ function CounterRow({ counter, gates }) {
   // is the pip they clicked plus whatever Gate was already on it.
   const [editing, setEditing] = useState(null);
   return (
-    <div className="panel-cut-lg border border-zinc-800 bg-zinc-900 p-3">
+    <div className="min-w-0 panel-cut-lg border border-zinc-800 bg-zinc-900 p-3">
       {/* Mobile readiness (Change 002) §8.3: flex-wrap lets this row break
           onto multiple lines on a phone instead of squeezing the reward
           tag, pip count and delete button into an unreadable single line —
           desktop stays single-line since everything fits. (A "Show in
           Combat" checkbox sat here too; its only effect was on the Combat
           Arena, which the pivot removed.) */}
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 truncate font-bold text-zinc-100" title={counter.name}>{counter.name}</span>
-        <RewardSelect counter={counter} />
+      {/* A phone (sweep Q17): the reward drops to its own line under the
+          name, so the count, Delete and the − / + row fit on screen. */}
+      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+        <span className="min-w-0 flex-1 truncate font-bold text-zinc-100 sm:flex-none" title={counter.name}>{counter.name}</span>
+        <div className="order-last w-full sm:order-none sm:w-auto">
+          <RewardSelect counter={counter} />
+        </div>
         <span className="font-mono text-xs text-zinc-500">
           {counter.current_pips}/{counter.target_pips}
         </span>

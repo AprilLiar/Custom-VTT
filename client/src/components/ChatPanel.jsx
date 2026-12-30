@@ -161,7 +161,7 @@ export function Entry({ entry, character, onAdjustCounters, compact = false }) {
           {/* Counters, reachable from the roll that earned them (decided,
               new). Only on a roll: a plain chat message has no "this just
               happened, tick something" moment behind it. */}
-          {entry.kind === 'roll' && !compact && (
+          {entry.kind === 'roll' && !compact && character && (
             <button
               type="button"
               onClick={() => onAdjustCounters?.(entry)}
@@ -505,7 +505,8 @@ export default function ChatPanel({ open }) {
             bottom nav is the only way in and out — tap Chat again, or tap any
             other tab. A second, differently-placed exit was the confusion. */}
       </div>
-      <div className="flex-1 overflow-y-auto">
+      {/* Room under the newest message for the GM's floating wrench (sweep Q8). */}
+      <div className={`flex-1 overflow-y-auto ${role === 'gm' ? 'pb-20' : ''}`}>
         {entries.length === 0 ? (
           <p className="p-4 text-sm text-zinc-600">Nothing here yet.</p>
         ) : (

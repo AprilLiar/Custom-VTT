@@ -383,7 +383,8 @@ function Shell() {
           header and, crucially, ABOVE the bottom nav, which now stays
           visible while chat is open (see BottomNav below). */}
       <div className="relative flex flex-1 overflow-hidden">
-        <main className="min-w-0 flex-1 overflow-y-auto p-2 md:p-4">
+        {/* Room under the last row for the GM's floating wrench (sweep Q8). */}
+        <main className={`min-w-0 flex-1 overflow-y-auto p-2 md:p-4 ${role === 'gm' ? 'pb-24 md:pb-24' : ''}`}>
           {routes}
         </main>
         <ChatPanel open={chatOpen} />
