@@ -69,7 +69,8 @@ const c = created.body;
 check('one request creates the character', created.status === 201 && c?.id != null, JSON.stringify(created));
 check('...as the type asked for, in the folder asked for',
   c?.character_type === 'npc' && c?.folder_id === folder.id, JSON.stringify(c));
-check('...with the profile picture and its crop', c?.image_data === PNG && c?.crop_w === 1, JSON.stringify({ crop_w: c?.crop_w }));
+// (Sent as a picture link, never raw bytes — the image bug sweep.)
+check('...with the profile picture and its crop', Boolean(c?.image_url) && !c?.image_data && c?.crop_w === 1, JSON.stringify({ image_url: c?.image_url, crop_w: c?.crop_w }));
 const sheet = await jf(`/api/characters/${c.id}`);
 check('the sheet carries exactly the surviving data',
   JSON.stringify(Object.keys(sheet).sort()) === JSON.stringify(['character', 'counters', 'roleplay']),

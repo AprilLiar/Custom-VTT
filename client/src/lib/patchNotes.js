@@ -3,6 +3,6 @@
 // package.json versions — a test checks they match) and rewrite `note` as ONE
 // sentence on every push to main.
 export const PATCH = {
-  version: '0.3.19',
-  note: "Fights resolve much faster (Actions, turn starts and ends take a fraction of the database trips), and the red range squares now move with the token as it moves.",
+  version: '0.3.20',
+  note: "Two outdated playtest scripts now match the current picture and Power rules (no change to the game itself).",
 };
